@@ -19,8 +19,9 @@ export default {
     const rep = repartoMes(s, ym);
     const asignado = sumar(s.categorias, (c) => importeCat(rep, c.id));
     const sinAsignar = rep.nomina - asignado;
-    const estado = sinAsignar === 0 ? 'ok' : sinAsignar > 0 ? 'aviso' : 'error';
-    const nota = { ok: 'Todo repartido', aviso: 'sin asignar', error: 'de más asignados' }[estado];
+    const vacio = rep.nomina === 0 && asignado === 0;
+    const estado = vacio ? 'vacio' : sinAsignar === 0 ? 'ok' : sinAsignar > 0 ? 'aviso' : 'error';
+    const nota = { vacio: 'Pon tu nómina de este mes', ok: 'Todo repartido', aviso: 'sin asignar', error: 'de más asignados' }[estado];
     const avance = rep.nomina > 0 ? Math.min(100, (asignado / rep.nomina) * 100) : 0;
 
     el.append(
@@ -30,10 +31,14 @@ export default {
         `Copiado de ${mesLabel(rep.heredadoDe)}. Si cambias algo, se guarda solo para ${mesLabel(ym)}.`),
 
       h('section', { class: `card hero centrado estado-${estado}` },
-        estado === 'ok'
-          ? h('div', { class: 'hero-cifra' }, icono('check', 'ico ico-grande'), h('span', { class: 'hero-nota' }, nota))
-          : h('div', { class: 'hero-cifra' }, dinero(Math.abs(sinAsignar), 'grande'), h('span', { class: 'hero-nota' }, nota)),
-        h('div', { class: 'hero-sub' }, 'de ', importeNomina(rep, ym), ' de nómina'),
+        estado === 'vacio'
+          ? h('div', { class: 'hero-cifra' }, h('span', { class: 'hero-nota' }, nota))
+          : estado === 'ok'
+            ? h('div', { class: 'hero-cifra' }, icono('check', 'ico ico-grande'), h('span', { class: 'hero-nota' }, nota))
+            : h('div', { class: 'hero-cifra' }, dinero(Math.abs(sinAsignar), 'grande'), h('span', { class: 'hero-nota' }, nota)),
+        estado === 'vacio'
+          ? h('div', { class: 'hero-sub' }, 'Nómina: ', importeNomina(rep, ym))
+          : h('div', { class: 'hero-sub' }, 'de ', importeNomina(rep, ym), ' de nómina'),
         h('div', { class: 'progreso', role: 'img', 'aria-label': `Repartido ${pctDe(asignado, rep.nomina)}` },
           h('span', { style: `width:${avance}%` }))),
 

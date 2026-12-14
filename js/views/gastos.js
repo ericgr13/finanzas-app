@@ -106,7 +106,7 @@ function ritmo(ym, disponible, gastos) {
   const svg = t.content.firstChild;
 
   const punto = h('span', { class: 'ritmo-punto', style: `left:${x(hasta) / W * 100}%;top:${yv(total) / H * 100}%` });
-  const etiqueta = h('span', { class: `ritmo-etiqueta ${diferencia >= 0 ? 'bien' : 'mal'}`, style: `left:${x(hasta) / W * 100}%;top:${yv(total) / H * 100}%` },
+  const etiqueta = h('span', { class: `ritmo-etiqueta ${diferencia >= 0 ? 'bien' : 'mal'}${hasta / dias < 0.5 ? ' derecha' : ''}`, style: `left:${x(hasta) / W * 100}%;top:${yv(total) / H * 100}%` },
     `${euros(Math.abs(diferencia))} ${diferencia >= 0 ? 'por debajo' : 'por encima'}`);
 
   return h('div', {
@@ -207,55 +207,65 @@ function ultimos7Dias() {
   });
 }
 
-/** Píldoras con los últimos 7 días y "Otro día" (abre el calendario). */
+/**
+ * Píldoras con los últimos 7 días y "Otro día".
+ * "Otro día" lleva encima un campo de fecha transparente: al tocarlo se abre el calendario
+ * del propio móvil. Las píldoras se crean una vez y solo se actualizan (no se rehacen),
+ * para no cerrar el calendario mientras se usa.
+ */
 function selectorDia(inicial, alCambiar) {
   let elegida = inicial;
-  const caja = h('div', { class: 'dias', role: 'radiogroup', 'aria-label': 'Fecha del gasto' });
+  const dias = ultimos7Dias();
+  const hoy = hoyISO();
+
+  const botones = dias.map((d) => h('button', {
+    class: 'dia-pildora',
+    type: 'button',
+    role: 'radio',
+    'aria-label': d.iso === hoy ? `Hoy, ${etiquetaDia(d.iso)}` : etiquetaDia(d.iso),
+    onclick: () => elegir(d.iso),
+  }, h('small', null, d.iso === hoy ? 'Hoy' : d.inicial), h('strong', null, d.dia)));
+
+  const otroArriba = h('small', null, 'Otro');
+  const otroAbajo = h('strong', null, 'día');
   const calendario = h('input', {
     type: 'date',
     class: 'dia-calendario',
-    'aria-label': 'Elegir otro día',
-    onchange: (e) => { if (e.target.value) elegir(e.target.value); },
+    'aria-label': 'Otro día',
+    value: elegida,
+    // En ordenador el campo no abre el calendario con un clic normal: se pide explícitamente.
+    onclick: (e) => { try { e.target.showPicker(); } catch { /* el móvil ya lo abre solo */ } },
+    onchange: (e) => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) elegir(e.target.value, false); },
   });
+  const otro = h('label', { class: 'dia-pildora dia-otro' }, otroArriba, otroAbajo, calendario);
 
-  function elegir(iso) {
+  function elegir(iso, actualizarCampo = true) {
     elegida = iso;
+    if (actualizarCampo) calendario.value = iso;
     pintar();
     alCambiar(iso);
   }
 
-  function abrirCalendario() {
-    calendario.value = elegida;
-    try {
-      calendario.showPicker();
-    } catch {
-      calendario.classList.add('visible');
-      calendario.focus();
+  function pintar() {
+    const enLista = dias.some((d) => d.iso === elegida);
+    botones.forEach((b, i) => {
+      const activa = dias[i].iso === elegida;
+      b.classList.toggle('activa', activa);
+      b.setAttribute('aria-checked', activa ? 'true' : 'false');
+    });
+    otro.classList.toggle('activa', !enLista);
+    if (enLista) {
+      otroArriba.textContent = 'Otro';
+      otroAbajo.textContent = 'día';
+    } else {
+      const [, m, d] = elegida.split('-');
+      otroArriba.textContent = 'Día';
+      otroAbajo.textContent = `${Number(d)}/${Number(m)}`;
     }
   }
 
-  function pintar() {
-    const dias = ultimos7Dias();
-    const hoy = hoyISO();
-    const enLista = dias.some((d) => d.iso === elegida);
-    const pildora = (contenido, activa, onclick, etiqueta) =>
-      h('button', { class: `dia-pildora${activa ? ' activa' : ''}`, type: 'button', role: 'radio', 'aria-checked': activa ? 'true' : 'false', 'aria-label': etiqueta, onclick }, contenido);
-    caja.replaceChildren(
-      ...dias.map((d) => pildora(
-        [h('small', null, d.inicial), h('strong', null, d.dia)],
-        d.iso === elegida,
-        () => elegir(d.iso),
-        d.iso === hoy ? `Hoy, ${etiquetaDia(d.iso)}` : etiquetaDia(d.iso))),
-      pildora(
-        enLista ? [h('small', null, 'Otro'), h('strong', null, 'día')] : [h('small', null, 'Otro día'), h('strong', null, fechaCorta(elegida))],
-        !enLista,
-        abrirCalendario,
-        enLista ? 'Otro día' : `Otro día: ${etiquetaDia(elegida)}`),
-      calendario);
-  }
-
   pintar();
-  return caja;
+  return h('div', { class: 'dias', role: 'radiogroup', 'aria-label': 'Fecha del gasto' }, botones, otro);
 }
 
 export function formGasto() {
@@ -352,7 +362,6 @@ export function formGasto() {
         btnCerrar,
         h('button', { class: 'btn btn-primary', type: 'submit', value: 'guardar' }, 'Guardar')),
       h('button', { class: 'btn btn-block btn-otro', type: 'submit', value: 'otro' }, icono('mas'), 'Guardar y añadir otro'));
-    setTimeout(() => importe.focus(), 50);
     return form;
   });
 }

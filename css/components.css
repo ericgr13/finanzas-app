@@ -304,6 +304,7 @@ button.row-main:active { opacity: 0.65; }
   white-space: nowrap;
 }
 :root[data-esquema="oscuro"] .ritmo-etiqueta { color: #0a0c10; }
+.ritmo-etiqueta.derecha { transform: translate(0, -170%); }
 
 /* ---------- Gastos: círculos de presupuesto ---------- */
 .circulos {
@@ -674,7 +675,7 @@ button.row-main:active { opacity: 0.65; }
 }
 
 /* ---------- Añadir gasto: días en píldoras ---------- */
-.dias { position: relative; display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
+.dias { display: grid; grid-template-columns: repeat(7, 1fr) 1.35fr; gap: 5px; }
 
 .dia-pildora {
   display: flex;
@@ -693,27 +694,29 @@ button.row-main:active { opacity: 0.65; }
 
 .dia-pildora small { font-size: 0.68rem; font-weight: 700; color: var(--muted); text-transform: uppercase; }
 .dia-pildora strong { font-size: 1.05rem; font-weight: 800; }
-.dia-pildora:last-of-type strong { font-size: 0.72rem; white-space: nowrap; }
+.dia-otro { position: relative; cursor: pointer; }
+.dia-otro strong { font-size: 0.85rem; white-space: nowrap; }
 
 .dia-pildora.activa { background: var(--primary); border-color: transparent; color: var(--primary-contrast); }
 .dia-pildora.activa small { color: inherit; opacity: 0.85; }
 
-/* Calendario oculto: se abre con "Otro día" (o aparece si el navegador no puede abrirlo solo) */
-.dia-calendario { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.dia-calendario.visible {
-  position: static;
-  grid-column: 1 / -1;
+/* Campo de fecha transparente encima de "Otro día": al tocarlo abre el calendario del móvil */
+.dia-calendario {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  height: auto;
-  min-height: 44px;
-  padding: 8px 12px;
-  opacity: 1;
-  pointer-events: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
   font-size: 16px;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
 }
+.dia-calendario::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: auto; height: auto; opacity: 0; cursor: pointer; }
+.dia-otro:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; }
 
 .anadidos {
   padding: 10px 14px;

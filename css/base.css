@@ -91,6 +91,7 @@ html { background: var(--bg); }
 
 body {
   position: relative;
+  isolation: isolate; /* el degradado de arriba se pinta encima del fondo, no detrás */
   min-height: 100dvh;
   background: var(--bg);
   color: var(--text);

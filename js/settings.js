@@ -1,0 +1,89 @@
+import { store } from './store.js';
+import { h, abrirModal, confirmar, toast } from './ui.js';
+import { hoyISO, numero, parseNumero } from './format.js';
+
+export function abrirAjustes() {
+  abrirModal('Ajustes', (cerrar) => {
+    const { ajustes } = store.get();
+
+    const multiplicador = h('input', {
+      id: 'mult-ing',
+      type: 'text',
+      inputmode: 'decimal',
+      value: numero(ajustes.multiplicadorING),
+      disabled: !ajustes.redondeoING,
+      'aria-label': 'Multiplicador del redondeo',
+      onchange: (e) => {
+        const v = parseNumero(e.target.value);
+        if (!(v > 0) || v > 100) {
+          toast('Multiplicador no válido');
+          e.target.value = numero(store.get().ajustes.multiplicadorING);
+          return;
+        }
+        store.update((s) => { s.ajustes.multiplicadorING = v; });
+        e.target.value = numero(v);
+        toast(`Multiplicador x${numero(v)}`);
+      },
+    });
+
+    const interruptor = h('input', {
+      id: 'redondeo-ing',
+      type: 'checkbox',
+      class: 'switch',
+      role: 'switch',
+      checked: ajustes.redondeoING,
+      onchange: (e) => {
+        store.update((s) => { s.ajustes.redondeoING = e.target.checked; });
+        multiplicador.disabled = !e.target.checked;
+      },
+    });
+
+    const archivo = h('input', {
+      type: 'file',
+      accept: 'application/json,.json',
+      hidden: true,
+      onchange: async (e) => {
+        const f = e.target.files[0];
+        e.target.value = '';
+        if (!f) return;
+        try {
+          const datos = JSON.parse(await f.text());
+          const ok = await confirmar('Se reemplazarán TODOS los datos actuales por los del archivo. ¿Continuar?', { ok: 'Importar', peligro: true });
+          if (!ok) return;
+          store.reemplazar(datos);
+          toast('Datos importados');
+          cerrar();
+        } catch (err) {
+          toast(err instanceof SyntaxError ? 'El archivo no es un JSON válido' : err.message);
+        }
+      },
+    });
+
+    return h('div', null,
+      h('section', { class: 'settings-section' },
+        h('h3', null, 'Redondeo ING'),
+        h('div', { class: 'setting' },
+          h('label', { for: 'redondeo-ing' }, 'Redondeo ING', h('small', null, 'Redondea cada gasto al euro siguiente y lo cuenta como ahorro')),
+          interruptor),
+        h('div', { class: 'setting' },
+          h('label', { for: 'mult-ing' }, 'Multiplicador', h('small', null, 'x1 = redondeo normal')),
+          h('div', { class: 'field' }, multiplicador))),
+      h('section', { class: 'settings-section' },
+        h('h3', null, 'Datos'),
+        h('div', { class: 'settings-actions' },
+          h('button', { class: 'btn btn-block', type: 'button', onclick: exportar }, '⬇ Exportar JSON'),
+          h('button', { class: 'btn btn-block', type: 'button', onclick: () => archivo.click() }, '⬆ Importar JSON'),
+          archivo)));
+  });
+}
+
+function exportar() {
+  const blob = new Blob([store.exportar()], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = h('a', { href: url, download: `finanzas-${hoyISO()}.json` });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast('Copia exportada');
+}

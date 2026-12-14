@@ -1,0 +1,72 @@
+const PROPIEDADES = new Set(['value', 'checked', 'selected']);
+
+/** Crea un elemento: h('div', { class: 'x', onclick: fn }, hijo1, [hijo2, hijo3]) */
+export function h(tag, props, ...hijos) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+    else if (PROPIEDADES.has(k)) el[k] = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const hijo of hijos.flat(Infinity)) {
+    if (hijo == null || hijo === false) continue;
+    el.append(hijo instanceof Node ? hijo : String(hijo));
+  }
+  return el;
+}
+
+/** Abre un modal. `contenido` puede ser un nodo o una función (cerrar) => nodo. Devuelve cerrar(). */
+export function abrirModal(titulo, contenido, { alCerrar } = {}) {
+  const root = document.getElementById('modal-root');
+  let cerrado = false;
+  const onKey = (e) => { if (e.key === 'Escape' && root.lastElementChild === overlay) cerrar(); };
+  function cerrar() {
+    if (cerrado) return;
+    cerrado = true;
+    overlay.remove();
+    document.removeEventListener('keydown', onKey);
+    alCerrar?.();
+  }
+  const overlay = h('div', { class: 'modal-overlay', onclick: (e) => { if (e.target === overlay) cerrar(); } },
+    h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': titulo },
+      h('div', { class: 'modal-head' },
+        h('h2', null, titulo),
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar', onclick: () => cerrar() }, '✕')),
+      typeof contenido === 'function' ? contenido(cerrar) : contenido));
+  root.append(overlay);
+  document.addEventListener('keydown', onKey);
+  return cerrar;
+}
+
+/** Confirmación propia (sin window.confirm). Resuelve true/false. */
+export function confirmar(mensaje, { ok = 'Aceptar', peligro = false } = {}) {
+  return new Promise((resolve) => {
+    let respuesta = false; // ✕, Escape o clic fuera → false
+    abrirModal('Confirmar', (cerrar) => h('div', null,
+      h('p', { class: 'modal-text' }, mensaje),
+      h('div', { class: 'form-actions' },
+        h('button', { class: 'btn', type: 'button', onclick: cerrar }, 'Cancelar'),
+        h('button', { class: `btn ${peligro ? 'btn-danger' : 'btn-primary'}`, type: 'button', onclick: () => { respuesta = true; cerrar(); } }, ok))),
+    { alCerrar: () => resolve(respuesta) });
+  });
+}
+
+export function toast(mensaje, ms = 2200) {
+  const t = h('div', { class: 'toast', role: 'status' }, mensaje);
+  document.getElementById('toast-root').append(t);
+  setTimeout(() => t.remove(), ms);
+}
+
+/** Campo con etiqueta */
+export const campo = (etiqueta, control, id) => {
+  const sel = 'input, select, textarea';
+  const objetivo = control.matches(sel) ? control : control.querySelector(sel);
+  if (id && objetivo) objetivo.id = id;
+  return h('div', { class: 'field' }, h('label', { class: 'field-label', for: objetivo?.id || null }, etiqueta), control);
+};
+
+/** Input de importe con símbolo € */
+export const inputEuro = (input, grande = false) =>
+  h('div', { class: `input-euro${grande ? ' input-big' : ''}` }, input, h('span', { 'aria-hidden': 'true' }, '€'));

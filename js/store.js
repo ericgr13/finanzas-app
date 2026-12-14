@@ -1,0 +1,135 @@
+import { toast } from './ui.js';
+import { mesActual } from './format.js';
+
+const CLAVE = 'finanzas-app';
+export const VERSION = 2;
+
+/*
+ * Estructura (importes en céntimos):
+ * {
+ *   version,
+ *   categorias: [{ id, nombre, tipo: 'gasto' | 'ahorro' }],
+ *   meses:      { 'AAAA-MM': { nomina, importes: { categoriaId: céntimos } } },
+ *   gastos:     [{ id, fecha: 'AAAA-MM-DD', importe, categoriaId, nota, ing, redondeo }],
+ *   ajustes:    { redondeoING, multiplicadorING }
+ * }
+ * Un mes sin datos propios usa los del último mes anterior que tenga.
+ */
+const vacio = () => ({
+  version: VERSION,
+  categorias: [],
+  meses: {},
+  gastos: [],
+  ajustes: { redondeoING: false, multiplicadorING: 1 },
+});
+
+const centimos = (v) => (Number.isFinite(+v) ? Math.max(0, Math.round(+v)) : 0);
+const texto = (v) => (typeof v === 'string' ? v : '');
+
+/** v1 (nómina y reparto únicos) → v2 (por mes). Se guarda en el primer mes con gastos o en el actual. */
+function migrarV1(d) {
+  const meses = {};
+  const cats = d.categorias.filter((c) => c && c.id != null);
+  if (centimos(d.nomina) || cats.length) {
+    const fechas = d.gastos.map((g) => g?.fecha).filter((f) => typeof f === 'string').sort();
+    const ym = [mesActual(), fechas[0]?.slice(0, 7)].filter(Boolean).sort()[0];
+    meses[ym] = { nomina: d.nomina, importes: Object.fromEntries(cats.map((c) => [String(c.id), c.importe])) };
+  }
+  return { ...d, version: 2, meses };
+}
+
+function normalizarMeses(meses) {
+  const out = {};
+  for (const [ym, m] of Object.entries(meses && typeof meses === 'object' ? meses : {})) {
+    if (!/^\d{4}-\d{2}$/.test(ym) || !m || typeof m !== 'object') continue;
+    const importes = {};
+    for (const [id, v] of Object.entries(m.importes || {})) importes[id] = centimos(v);
+    out[ym] = { nomina: centimos(m.nomina), importes };
+  }
+  return out;
+}
+
+/** Valida y limpia datos de cualquier origen (localStorage o importación). */
+function normalizar(d) {
+  if (!d || typeof d !== 'object' || !Array.isArray(d.categorias) || !Array.isArray(d.gastos)) {
+    throw new Error('El archivo no tiene el formato de esta app');
+  }
+  if (!(d.version >= 2)) d = migrarV1(d);
+  const mult = +d.ajustes?.multiplicadorING;
+  return {
+    version: VERSION,
+    categorias: d.categorias
+      .filter((c) => c && c.id != null && typeof c.nombre === 'string')
+      .map((c) => ({
+        id: String(c.id),
+        nombre: c.nombre.trim(),
+        tipo: c.tipo === 'ahorro' ? 'ahorro' : 'gasto',
+      })),
+    meses: normalizarMeses(d.meses),
+    gastos: d.gastos
+      .filter((g) => g && g.id != null && /^\d{4}-\d{2}-\d{2}$/.test(g.fecha))
+      .map((g) => ({
+        id: String(g.id),
+        fecha: g.fecha,
+        importe: centimos(g.importe),
+        categoriaId: g.categoriaId != null ? String(g.categoriaId) : null,
+        nota: texto(g.nota),
+        ing: !!g.ing,
+        redondeo: centimos(g.redondeo),
+      })),
+    ajustes: {
+      redondeoING: !!d.ajustes?.redondeoING,
+      multiplicadorING: Number.isFinite(mult) && mult > 0 ? mult : 1,
+    },
+  };
+}
+
+function cargar() {
+  const raw = localStorage.getItem(CLAVE);
+  if (!raw) return vacio();
+  try {
+    return normalizar(JSON.parse(raw));
+  } catch (e) {
+    // No perder datos dañados: se guarda una copia aparte.
+    localStorage.setItem(`${CLAVE}-dañado-${Date.now()}`, raw);
+    console.error('Datos no válidos, se empieza de cero', e);
+    return vacio();
+  }
+}
+
+let estado = cargar();
+const oyentes = new Set();
+
+function guardar() {
+  try {
+    localStorage.setItem(CLAVE, JSON.stringify(estado));
+  } catch (e) {
+    console.error(e);
+    toast('No se pudo guardar');
+  }
+}
+
+const avisar = () => oyentes.forEach((fn) => fn(estado));
+
+export const store = {
+  get: () => estado,
+  /** Modifica el estado: store.update(s => { s.nomina = 100 }) */
+  update(fn) {
+    fn(estado);
+    guardar();
+    avisar();
+  },
+  /** Sustituye todos los datos (importación). Lanza error si no son válidos. */
+  reemplazar(datos) {
+    estado = normalizar(datos);
+    guardar();
+    avisar();
+  },
+  exportar: () => JSON.stringify(estado, null, 2),
+  subscribe(fn) {
+    oyentes.add(fn);
+    return () => oyentes.delete(fn);
+  },
+};
+
+export const uid = (prefijo) => `${prefijo}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;

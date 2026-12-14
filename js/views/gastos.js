@@ -1,14 +1,14 @@
 import { store, uid } from '../store.js';
-import { euros, eurosCorto, parseEuros, numero, hoyISO, isoDe, mesActual, sumarMes, inicialMes, mesLabel, etiquetaDia, fechaCorta } from '../format.js';
+import { euros, eurosCorto, parseEuros, numero, hoyISO, isoDe, mesActual, sumarMes, inicialMes, mesLabel, mesCorto, etiquetaDia, fechaCorta } from '../format.js';
 import { h, anadir, abrirModal, confirmar, toast, campo, inputEuro, dinero, chip } from '../ui.js';
 import { icono, anillo } from '../iconos.js';
 import { mesSeleccionado, selectorMes, irAMes } from '../mes.js';
-import { calcularRedondeo, categoriasDeTipo, gastosDelMes, gastadoPorCategoria, redondeoDelMes, mesDe, sumar, repartoMes, importeCat, totalPorTipo, totalFijos, gastadoMes } from '../calculos.js';
+import { calcularRedondeo, categoriasDeTipo, gastosDelMes, gastadoPorCategoria, redondeoDelMes, mesDe, sumar, repartoMes, importeCat, totalPorTipo, totalFijos, gastadoMes, gastadoHastaDia } from '../calculos.js';
 
 let ultimaCategoria = null;
 let ultimaFecha = null; // se mantiene entre gastos (para apuntar la semana de golpe)
 
-const CERCA = 0.85; // a partir de aquí el presupuesto se pinta en naranja
+const CERCA = 0.8; // a partir de aquí el presupuesto se pinta en naranja y sale un aviso
 
 export default {
   id: 'gastos',
@@ -26,6 +26,7 @@ export default {
     const presupuesto = totalPorTipo(s, rep, 'gasto');
     const fijos = totalFijos(rep);
     const variables = sumar(delMes, (g) => g.importe);
+    const comparar = comparacion(s, mes);
 
     anadir(el,
       selectorMes(),
@@ -39,8 +40,9 @@ export default {
 
       categorias.length > 0 && [
         h('div', { class: 'seccion-titulo' }, h('h2', null, 'Presupuestos'), h('a', { class: 'link', href: '#nomina' }, 'Categorías ›')),
+        avisos(categorias, rep, gastado),
         h('section', { class: 'card' },
-          h('div', { class: 'circulos' }, categorias.map((c) => circulo(c, importeCat(rep, c.id), gastado.get(c.id) || 0)))),
+          h('div', { class: 'circulos' }, categorias.map((c) => circulo(c, importeCat(rep, c.id), gastado.get(c.id) || 0, comparar)))),
       ],
 
       h('div', { class: 'seccion-titulo' }, h('h2', null, 'Gasto por mes')),
@@ -116,8 +118,51 @@ function ritmo(ym, disponible, gastos) {
   }, svg, punto, etiqueta);
 }
 
+/** Avisos de las categorías que llegan al 80 % de su presupuesto (naranja) o lo pasan (rojo). */
+function avisos(categorias, rep, gastado) {
+  const lista = categorias
+    .map((c) => ({ c, pres: importeCat(rep, c.id), gas: gastado.get(c.id) || 0 }))
+    .filter(({ pres, gas }) => gas > 0 && (gas > pres || gas >= pres * CERCA))
+    .map((x) => ({ ...x, pasado: x.gas > x.pres }))
+    .sort((a, b) => b.pasado - a.pasado || b.gas / (b.pres || 1) - a.gas / (a.pres || 1));
+  if (!lista.length) return null;
+
+  return h('ul', { class: 'avisos' }, lista.map(({ c, pres, gas, pasado }) => {
+    const texto = !pres
+      ? `${euros(gas)} sin presupuesto`
+      : pasado
+        ? `Te has pasado ${euros(gas - pres)} (${Math.round((gas / pres) * 100)} %)`
+        : `Llevas el ${Math.floor((gas / pres) * 100)} %. Quedan ${euros(pres - gas)}`;
+    return h('li', { class: `aviso ${pasado ? 'mal' : 'cerca'}` },
+      h('span', { class: 'aviso-emoji', 'aria-hidden': 'true' }, c.emoji),
+      h('span', null, h('strong', null, c.nombre), h('span', null, texto)));
+  }));
+}
+
+/**
+ * Datos para comparar cada categoría con el mes anterior a la misma fecha.
+ * Mes en curso: hasta hoy. Mes pasado: el mes entero. Mes futuro o mes anterior sin datos: no se compara.
+ */
+function comparacion(s, ym) {
+  const hoy = hoyISO();
+  const dia = ym === mesDe(hoy) ? Number(hoy.slice(8)) : ym < mesDe(hoy) ? 31 : 0;
+  const anterior = sumarMes(ym, -1);
+  if (!dia || !(gastadoMes(s, anterior) > 0)) return null;
+  return { anterior, ahora: gastadoHastaDia(s, ym, dia), antes: gastadoHastaDia(s, anterior, dia) };
+}
+
+/** "+12 € vs nov" (rojo si llevas más, verde si menos). */
+function versus(cat, comp) {
+  const dif = Math.round(((comp.ahora.get(cat.id) || 0) - (comp.antes.get(cat.id) || 0)) / 100) * 100;
+  const mes = mesLabel(comp.anterior).split(' ')[0].toLowerCase();
+  const leer = dif === 0 ? `Igual que en ${mes} a la misma fecha` : `${euros(Math.abs(dif))} ${dif > 0 ? 'más' : 'menos'} que en ${mes} a la misma fecha`;
+  return h('span', { class: `circulo-vs ${dif > 0 ? 'mal' : dif < 0 ? 'bien' : ''}`, title: leer, 'aria-label': leer },
+    dif === 0 ? '=' : `${dif > 0 ? '+' : '−'}${eurosCorto(Math.abs(dif))} €`,
+    ` vs ${mesCorto(comp.anterior)}`);
+}
+
 /** Círculo de presupuesto de una categoría: verde, naranja (cerca) o rojo (te pasas). */
-function circulo(cat, presupuesto, gastado) {
+function circulo(cat, presupuesto, gastado, comp) {
   const p = presupuesto > 0 ? gastado / presupuesto : gastado > 0 ? 1 : 0;
   const estado = gastado > presupuesto ? 'mal' : p >= CERCA ? 'cerca' : 'bien';
   const resto = presupuesto - gastado;
@@ -131,7 +176,8 @@ function circulo(cat, presupuesto, gastado) {
       h('span', { class: 'circulo-emoji', 'aria-hidden': 'true' }, cat.emoji)),
     h('strong', { class: 'circulo-importe num' }, `${eurosCorto(Math.abs(resto))} €`),
     h('span', { class: 'circulo-nota' }, resto < 0 ? 'de más' : 'restan'),
-    h('span', { class: 'circulo-nombre' }, cat.nombre));
+    h('span', { class: 'circulo-nombre' }, cat.nombre),
+    comp && versus(cat, comp));
   caja.style.setProperty('--cat', cat.color);
   return caja;
 }

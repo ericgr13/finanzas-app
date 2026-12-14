@@ -1,3 +1,5 @@
+import { sumarMes } from './format.js';
+
 export const sumar = (lista, f) => lista.reduce((acc, x) => acc + (f(x) || 0), 0);
 
 /** Redondeo ING en céntimos: (euro siguiente − importe) × multiplicador. Importe exacto → 0. */
@@ -54,3 +56,38 @@ export function gastadoPorCategoria(gastos, fijos = []) {
 
 /** Total gastado en un mes: fijos + variables. */
 export const gastadoMes = (s, ym) => totalFijos(repartoMes(s, ym)) + sumar(gastosDelMes(s, ym), (g) => g.importe);
+
+/** Meses de diferencia: '2026-12' → '2027-03' = 3 */
+export function mesesEntre(desde, hasta) {
+  const [y1, m1] = desde.split('-').map(Number);
+  const [y2, m2] = hasta.split('-').map(Number);
+  return (y2 - y1) * 12 + (m2 - m1);
+}
+
+/** Gastado por categoría en un mes hasta el día indicado (incluido). Los fijos cuentan desde el día 1. */
+export function gastadoHastaDia(s, ym, dia) {
+  const gastos = gastosDelMes(s, ym).filter((g) => Number(g.fecha.slice(8)) <= dia);
+  return gastadoPorCategoria(gastos, repartoMes(s, ym).fijos);
+}
+
+/**
+ * Progreso de un objetivo de ahorro a fecha de `hoy` (AAAA-MM):
+ * lo ya ahorrado + lo asignado a su categoría cada mes desde que empezó (este mes incluido).
+ */
+export function progresoObjetivo(s, o, hoy) {
+  const hasta = o.limite < hoy ? o.limite : hoy;
+  let ahorrado = o.inicial;
+  if (o.categoriaId) {
+    for (let m = o.desde; m <= hasta; m = sumarMes(m, 1)) ahorrado += importeCat(repartoMes(s, m), o.categoriaId);
+  }
+  const falta = Math.max(0, o.objetivo - ahorrado);
+  const mesesRestantes = Math.max(0, mesesEntre(hoy, o.limite));
+  return {
+    ahorrado,
+    falta,
+    p: o.objetivo > 0 ? ahorrado / o.objetivo : 1,
+    mesesRestantes,
+    alMes: mesesRestantes > 0 ? Math.ceil(falta / mesesRestantes) : falta,
+    apartas: o.categoriaId ? importeCat(repartoMes(s, hoy), o.categoriaId) : 0,
+  };
+}

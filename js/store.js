@@ -14,6 +14,7 @@ export const VERSION = 2;
  *   categorias: [{ id, nombre, tipo: 'gasto' | 'ahorro', emoji, color: '#rrggbb' }],
  *   meses:      { 'AAAA-MM': { nomina, importes: { categoriaId: céntimos }, fijos: [{ id, nombre, importe, categoriaId }] } },
  *   gastos:     [{ id, fecha: 'AAAA-MM-DD', importe, categoriaId, nota, ing, redondeo }],
+ *   objetivos:  [{ id, nombre, objetivo, limite: 'AAAA-MM', categoriaId, inicial, desde: 'AAAA-MM' }],
  *   ajustes:    { redondeoING, multiplicadorING }
  * }
  * Un mes sin datos propios usa los del último mes anterior que tenga.
@@ -23,8 +24,11 @@ const vacio = () => ({
   categorias: [],
   meses: {},
   gastos: [],
+  objetivos: [],
   ajustes: { redondeoING: false, multiplicadorING: 1 },
 });
+
+const MES = /^\d{4}-\d{2}$/;
 
 const centimos = (v) => (Number.isFinite(+v) ? Math.max(0, Math.round(+v)) : 0);
 const texto = (v) => (typeof v === 'string' ? v : '');
@@ -90,6 +94,17 @@ function normalizar(d) {
         ing: !!g.ing,
         redondeo: centimos(g.redondeo),
       })),
+    objetivos: (Array.isArray(d.objetivos) ? d.objetivos : [])
+      .filter((o) => o && o.id != null && typeof o.nombre === 'string' && MES.test(o.limite))
+      .map((o) => ({
+        id: String(o.id),
+        nombre: o.nombre.trim(),
+        objetivo: centimos(o.objetivo),
+        limite: o.limite,
+        categoriaId: o.categoriaId != null ? String(o.categoriaId) : null,
+        inicial: centimos(o.inicial),
+        desde: MES.test(o.desde) ? o.desde : mesActual(),
+      })),
     ajustes: {
       redondeoING: !!d.ajustes?.redondeoING,
       multiplicadorING: Number.isFinite(mult) && mult > 0 ? mult : 1,
@@ -148,7 +163,7 @@ export const store = {
     guardar();
     avisar();
   },
-  tieneDatos: () => estado.categorias.length > 0 || estado.gastos.length > 0 || Object.keys(estado.meses).length > 0,
+  tieneDatos: () => estado.categorias.length > 0 || estado.gastos.length > 0 || estado.objetivos.length > 0 || Object.keys(estado.meses).length > 0,
   /** Avisa de cambios hechos en este dispositivo (no de los que llegan de la nube). */
   alCambiarLocal(fn) {
     cambiosLocales.add(fn);

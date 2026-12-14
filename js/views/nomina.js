@@ -208,6 +208,7 @@ async function borrarCategoria(c) {
       (m.fijos || []).forEach((f) => { if (f.categoriaId === c.id) f.categoriaId = null; });
     });
     s.gastos.forEach((g) => { if (g.categoriaId === c.id) g.categoriaId = null; });
+    s.objetivos.forEach((o) => { if (o.categoriaId === c.id) o.categoriaId = null; });
   });
   toast('Categoría borrada');
   return true;

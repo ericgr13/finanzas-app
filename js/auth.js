@@ -44,6 +44,7 @@ function desdeRespuesta(r) {
 
 function mensajeError(status, j) {
   const txt = `${j.error_code || ''} ${j.msg || j.error_description || j.message || ''}`;
+  if (/signups? not allowed|otp_disabled|user not found/i.test(txt)) return 'Este email no tiene cuenta en la app';
   if (status === 429 || /rate limit|security purposes/i.test(txt)) return 'Espera un poco antes de pedir otro email';
   if (/otp_expired|expired|invalid/i.test(txt)) return 'El código no es correcto o ha caducado';
   if (/email/i.test(txt) && status === 400) return 'Revisa el email';
@@ -71,7 +72,7 @@ export const auth = {
   sesion: () => sesion,
 
   enviarEmail: (email) =>
-    peticion(`otp?redirect_to=${encodeURIComponent(urlApp())}`, { email, create_user: true }),
+    peticion(`otp?redirect_to=${encodeURIComponent(urlApp())}`, { email, create_user: false }), // no se crean cuentas nuevas desde la app
 
   async verificarCodigo(email, codigo) {
     fijar(desdeRespuesta(await peticion('verify', { type: 'email', email, token: codigo })));

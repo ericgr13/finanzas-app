@@ -110,6 +110,8 @@ function guardar() {
 }
 
 const avisar = () => oyentes.forEach((fn) => fn(estado));
+const cambiosLocales = new Set();
+const cambioLocal = () => cambiosLocales.forEach((fn) => fn());
 
 export const store = {
   get: () => estado,
@@ -118,12 +120,26 @@ export const store = {
     fn(estado);
     guardar();
     avisar();
+    cambioLocal();
   },
-  /** Sustituye todos los datos (importación). Lanza error si no son válidos. */
-  reemplazar(datos) {
+  /** Sustituye todos los datos (importación o nube). Lanza error si no son válidos. */
+  reemplazar(datos, { desdeNube = false } = {}) {
     estado = normalizar(datos);
     guardar();
     avisar();
+    if (!desdeNube) cambioLocal();
+  },
+  /** Borra los datos de este dispositivo (al cerrar sesión). */
+  vaciar() {
+    estado = vacio();
+    guardar();
+    avisar();
+  },
+  tieneDatos: () => estado.categorias.length > 0 || estado.gastos.length > 0 || Object.keys(estado.meses).length > 0,
+  /** Avisa de cambios hechos en este dispositivo (no de los que llegan de la nube). */
+  alCambiarLocal(fn) {
+    cambiosLocales.add(fn);
+    return () => cambiosLocales.delete(fn);
   },
   exportar: () => JSON.stringify(estado, null, 2),
   subscribe(fn) {

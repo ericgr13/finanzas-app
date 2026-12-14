@@ -1,9 +1,13 @@
 import { store } from './store.js';
 import { h, abrirModal, confirmar, toast } from './ui.js';
 import { hoyISO, numero, parseNumero } from './format.js';
+import { seccionCuenta } from './cuenta.js';
 
 export function abrirAjustes() {
+  let quitarCuenta = () => {};
   abrirModal('Ajustes', (cerrar) => {
+    const cuenta = seccionCuenta();
+    quitarCuenta = cuenta.quitar;
     const { ajustes } = store.get();
 
     const multiplicador = h('input', {
@@ -60,6 +64,7 @@ export function abrirAjustes() {
     });
 
     return h('div', null,
+      cuenta.nodo,
       h('section', { class: 'settings-section' },
         h('h3', null, 'Redondeo ING'),
         h('div', { class: 'setting' },
@@ -74,7 +79,7 @@ export function abrirAjustes() {
           h('button', { class: 'btn btn-block', type: 'button', onclick: exportar }, '⬇ Exportar JSON'),
           h('button', { class: 'btn btn-block', type: 'button', onclick: () => archivo.click() }, '⬆ Importar JSON'),
           archivo)));
-  });
+  }, { alCerrar: () => quitarCuenta() });
 }
 
 function exportar() {

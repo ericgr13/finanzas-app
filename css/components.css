@@ -336,3 +336,8 @@
   color: var(--muted);
   font-size: 0.85rem;
 }
+
+.setting-text { font-size: 0.9rem; margin: 6px 0 10px; overflow-wrap: anywhere; }
+.setting-text.sync-ok { color: var(--ok); }
+.setting-text.sync-error, .setting-text.sync-conflicto { color: var(--danger); }
+.setting-text.sync-pendiente, .setting-text.sync-sin-conexion, .setting-text.sync-sincronizando { color: var(--muted); }

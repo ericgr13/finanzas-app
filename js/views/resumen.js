@@ -1,6 +1,6 @@
 import { store } from '../store.js';
 import { euros, pctDe, mesLabel } from '../format.js';
-import { h, dinero, chip } from '../ui.js';
+import { h, anadir, dinero, chip } from '../ui.js';
 import { categoriasDeTipo, totalPorTipo, redondeoDelMes, repartoMes, importeCat, gastosDelMes, gastadoPorCategoria, gastadoMes, totalFijos } from '../calculos.js';
 import { mesSeleccionado, selectorMes } from '../mes.js';
 
@@ -22,7 +22,7 @@ export default {
         h('span', null, etiqueta),
         h('span', { class: 'total-val' }, dinero(importe), h('small', { class: 'num' }, pctDe(importe, rep.nomina))));
 
-    el.append(
+    anadir(el,
       selectorMes(),
 
       h('section', { class: 'card hero centrado' },

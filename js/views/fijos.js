@@ -1,6 +1,6 @@
 import { store, uid } from '../store.js';
 import { euros, parseEuros, centsToInput, mesLabel } from '../format.js';
-import { h, abrirModal, confirmar, toast, campo, inputEuro, dinero, chip } from '../ui.js';
+import { h, anadir, abrirModal, confirmar, toast, campo, inputEuro, dinero, chip } from '../ui.js';
 import { icono } from '../iconos.js';
 import { repartoMes, mesEditable, totalFijos, gastosDelMes, sumar } from '../calculos.js';
 import { mesSeleccionado, selectorMes } from '../mes.js';
@@ -23,7 +23,7 @@ export default {
     const queda = libre - variables;
     const porId = new Map(s.categorias.map((c) => [c.id, c]));
 
-    el.append(
+    anadir(el,
       selectorMes(),
 
       rep.heredadoDe && fijos.length > 0 && h('p', { class: 'aviso-mes' },

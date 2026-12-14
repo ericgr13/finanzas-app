@@ -1,6 +1,6 @@
 import { store, uid } from '../store.js';
 import { euros, eurosCorto, parseEuros, numero, hoyISO, isoDe, mesActual, sumarMes, inicialMes, mesLabel, etiquetaDia, fechaCorta } from '../format.js';
-import { h, abrirModal, confirmar, toast, campo, inputEuro, dinero, chip } from '../ui.js';
+import { h, anadir, abrirModal, confirmar, toast, campo, inputEuro, dinero, chip } from '../ui.js';
 import { icono, anillo } from '../iconos.js';
 import { mesSeleccionado, selectorMes, irAMes } from '../mes.js';
 import { calcularRedondeo, categoriasDeTipo, gastosDelMes, gastadoPorCategoria, redondeoDelMes, mesDe, sumar, repartoMes, importeCat, totalPorTipo, totalFijos, gastadoMes } from '../calculos.js';
@@ -27,7 +27,7 @@ export default {
     const fijos = totalFijos(rep);
     const variables = sumar(delMes, (g) => g.importe);
 
-    el.append(
+    anadir(el,
       selectorMes(),
 
       cabecera(mes, presupuesto, fijos, variables, delMes),

@@ -1,6 +1,6 @@
 import { store, uid, COLORES_CATEGORIA } from '../store.js';
 import { euros, pctDe, parseEuros, centsToInput, mesLabel } from '../format.js';
-import { h, abrirModal, confirmar, toast, campo, inputEuro, dinero, chip } from '../ui.js';
+import { h, anadir, abrirModal, confirmar, toast, campo, inputEuro, dinero, chip } from '../ui.js';
 import { icono } from '../iconos.js';
 import { sumar, repartoMes, mesEditable, importeCat } from '../calculos.js';
 import { mesSeleccionado, selectorMes } from '../mes.js';
@@ -24,7 +24,7 @@ export default {
     const nota = { vacio: 'Pon tu nómina de este mes', ok: 'Todo repartido', aviso: 'sin asignar', error: 'de más asignados' }[estado];
     const avance = rep.nomina > 0 ? Math.min(100, (asignado / rep.nomina) * 100) : 0;
 
-    el.append(
+    anadir(el,
       selectorMes(),
 
       rep.heredadoDe && h('p', { class: 'aviso-mes' },

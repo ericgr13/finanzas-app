@@ -94,3 +94,7 @@ export const chip = (cat) => {
   if (cat?.color) el.style.setProperty('--c', cat.color);
   return el;
 };
+
+/** Añade hijos a un elemento ignorando los vacíos (null, false) y aplanando listas. */
+export const anadir = (el, ...hijos) =>
+  el.append(...hijos.flat(Infinity).filter((x) => x != null && x !== false).map((x) => (x instanceof Node ? x : String(x))));

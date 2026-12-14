@@ -65,6 +65,7 @@ export function abrirAjustes() {
     });
 
     return h('div', null,
+      seccionApariencia(),
       cuenta.nodo,
       h('section', { class: 'settings-section' },
         h('h3', null, 'Redondeo ING'),

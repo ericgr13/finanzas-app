@@ -97,10 +97,15 @@ function reparto(s, rep) {
 function anio(s, ym) {
   const [y, m] = ym.split('-').map(Number);
   const meses = Array.from({ length: m }, (_, i) => `${y}-${String(i + 1).padStart(2, '0')}`);
-  const total = meses.reduce((a, mm) => a + gastadoMes(s, mm), 0);
+  const porMes = meses.map((mm) => gastadoMes(s, mm));
+  const total = porMes.reduce((a, v) => a + v, 0);
+  // La media solo cuenta los meses con gastos (si empezaste a usar la app a mitad de año, no baja de más).
+  const conGastos = porMes.filter((v) => v > 0).length;
   return h('section', { class: 'card' },
     h('div', { class: 'total-row' }, h('span', null, `Total gastado (enero – ${mesLabel(ym).split(' ')[0].toLowerCase()})`), dinero(total)),
-    h('div', { class: 'total-row' }, h('span', null, 'Media por mes'), dinero(Math.round(total / m))));
+    h('div', { class: 'total-row' },
+      h('span', null, 'Media por mes', conGastos < m && h('small', { class: 'muted' }, ` (${conGastos} ${conGastos === 1 ? 'mes' : 'meses'} con gastos)`)),
+      dinero(conGastos ? Math.round(total / conGastos) : 0)));
 }
 
 /** Gastado / Presupuesto / Diferencia de una categoría. */

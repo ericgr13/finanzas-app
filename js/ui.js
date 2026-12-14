@@ -23,7 +23,8 @@ export function h(tag, props, ...hijos) {
 export function abrirModal(titulo, contenido, { alCerrar } = {}) {
   const root = document.getElementById('modal-root');
   let cerrado = false;
-  const onKey = (e) => { if (e.key === 'Escape' && root.lastElementChild === overlay) cerrar(); };
+  // Escape cierra la ventana, salvo si se está usando un calendario (entonces solo cierra el calendario).
+  const onKey = (e) => { if (e.key === 'Escape' && e.target?.type !== 'date' && root.lastElementChild === overlay) cerrar(); };
   function cerrar() {
     if (cerrado) return;
     cerrado = true;

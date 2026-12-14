@@ -44,6 +44,9 @@ function desdeRespuesta(r) {
 
 function mensajeError(status, j) {
   const txt = `${j.error_code || ''} ${j.msg || j.error_description || j.message || ''}`;
+  if (/invalid_credentials|invalid login/i.test(txt)) return 'Email o contraseña incorrectos';
+  if (/weak_password|password should/i.test(txt)) return 'Contraseña demasiado débil: usa al menos 8 caracteres';
+  if (/same_password/i.test(txt)) return 'Es la misma contraseña que ya tenías';
   if (/signups? not allowed|otp_disabled|user not found/i.test(txt)) return 'Este email no tiene cuenta en la app';
   if (status === 429 || /rate limit|security purposes/i.test(txt)) return 'Espera un poco antes de pedir otro email';
   if (/otp_expired|expired|invalid/i.test(txt)) return 'El código no es correcto o ha caducado';
@@ -51,10 +54,12 @@ function mensajeError(status, j) {
   return j.msg || j.error_description || j.message || `Error ${status}`;
 }
 
-async function peticion(ruta, cuerpo) {
+async function peticion(ruta, cuerpo, { metodo = 'POST', token } = {}) {
+  const headers = { apikey: SUPABASE_CLAVE, 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
   const res = await fetch(`${SUPABASE_URL}/auth/v1/${ruta}`, {
-    method: 'POST',
-    headers: { apikey: SUPABASE_CLAVE, 'Content-Type': 'application/json' },
+    method: metodo,
+    headers,
     body: JSON.stringify(cuerpo),
   });
   const j = await res.json().catch(() => ({}));
@@ -76,6 +81,17 @@ export const auth = {
 
   async verificarCodigo(email, codigo) {
     fijar(desdeRespuesta(await peticion('verify', { type: 'email', email, token: codigo })));
+  },
+
+  async entrarConContrasena(email, password) {
+    fijar(desdeRespuesta(await peticion('token?grant_type=password', { email, password })));
+  },
+
+  /** Crea o cambia la contraseña de la cuenta con sesión iniciada. */
+  async ponerContrasena(password) {
+    const token = await this.token();
+    if (!token) throw new Error('No has iniciado sesión');
+    await peticion('user', { password }, { metodo: 'PUT', token });
   },
 
   /** Al volver desde el enlace del email los datos llegan tras '#'. Llamar antes del router. */

@@ -42,6 +42,7 @@ export const inicioPendiente = () => !auth.sesion() && !!leerEmailEnviado();
 /** Sección "Sincronización" de Ajustes. Devuelve { nodo, quitar }. */
 export function seccionCuenta() {
   const nodo = h('section', { class: 'settings-section' });
+  let editandoClave = false;
 
   function pintar() {
     const s = auth.sesion();
@@ -49,34 +50,79 @@ export function seccionCuenta() {
   }
 
   function pasoEmail() {
-    const email = h('input', { type: 'email', autocomplete: 'email', required: true, placeholder: 'tu@email.com' });
-    const enviar = h('button', { class: 'btn btn-primary btn-block', type: 'submit' }, 'Enviarme un código');
+    const email = h('input', { type: 'email', autocomplete: 'username', required: true, placeholder: 'tu@email.com', 'aria-label': 'Email' });
+    const clave = h('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Contraseña', 'aria-label': 'Contraseña' });
+    const entrar = h('button', { class: 'btn btn-primary btn-block', type: 'submit' }, 'Entrar');
+    const enviar = h('button', {
+      class: 'btn btn-block',
+      type: 'button',
+      onclick: async () => {
+        const e = email.value.trim();
+        if (!email.checkValidity() || !e) return toast('Escribe tu email');
+        enviar.disabled = true;
+        try {
+          await auth.enviarEmail(e);
+          recordarEmail(e);
+          pintar();
+        } catch (err) {
+          toast(err.message);
+          enviar.disabled = false;
+        }
+      },
+    }, 'No tengo contraseña: enviarme un email');
     return [
       h('p', { class: 'setting-text' }, 'Entra con tu email para guardar tus datos en la nube y verlos en todos tus dispositivos.'),
       h('form', {
         class: 'form',
         onsubmit: async (e) => {
           e.preventDefault();
-          enviar.disabled = true;
+          if (!clave.value) return toast('Escribe tu contraseña o pide un email');
+          entrar.disabled = true;
           try {
-            await auth.enviarEmail(email.value.trim());
-            recordarEmail(email.value.trim());
-            pintar();
+            await auth.entrarConContrasena(email.value.trim(), clave.value);
+            toast('Sesión iniciada');
           } catch (err) {
             toast(err.message);
-            enviar.disabled = false;
+            entrar.disabled = false;
           }
         },
-      }, h('div', { class: 'field' }, email), enviar),
+      }, h('div', { class: 'field' }, email), h('div', { class: 'field' }, clave), entrar, enviar),
     ];
+  }
+
+  /** Crear o cambiar la contraseña (para entrar sin email, p. ej. desde la app del iPhone). */
+  function formContrasena() {
+    const clave = h('input', { type: 'password', autocomplete: 'new-password', minlength: 8, placeholder: 'Nueva contraseña (mín. 8)', 'aria-label': 'Nueva contraseña' });
+    const guardar = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Guardar');
+    return h('form', {
+      class: 'form',
+      onsubmit: async (e) => {
+        e.preventDefault();
+        if (clave.value.length < 8) return toast('Usa al menos 8 caracteres');
+        guardar.disabled = true;
+        try {
+          await auth.ponerContrasena(clave.value);
+          editandoClave = false;
+          toast('Contraseña guardada');
+          pintar();
+        } catch (err) {
+          toast(err.message);
+          guardar.disabled = false;
+        }
+      },
+    },
+    h('div', { class: 'field' }, clave),
+    h('div', { class: 'form-actions' },
+      h('button', { class: 'btn', type: 'button', onclick: () => { editandoClave = false; pintar(); } }, 'Cancelar'),
+      guardar));
   }
 
   function pasoCodigo() {
     const codigo = h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 10, required: true, placeholder: 'Código', 'aria-label': 'Código del email' });
     const entrar = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Entrar');
     return [
-      h('p', { class: 'setting-text' }, `Te hemos enviado un email a ${emailEnviado}. Escribe aquí el código que aparece en él.`),
-      h('p', { class: 'setting-text muted' }, 'En el iPhone no pulses el enlace del email: se abriría en Safari y no en la app.'),
+      h('p', { class: 'setting-text' }, `Te hemos enviado un email a ${emailEnviado}. Si trae un código, escríbelo aquí.`),
+      h('p', { class: 'setting-text muted' }, 'Si solo trae un enlace: ábrelo, ve a Ajustes y crea una contraseña. Luego entra aquí con ella (en el iPhone el enlace se abre en el navegador, no en la app).'),
       h('form', {
         class: 'form',
         onsubmit: async (e) => {
@@ -108,6 +154,9 @@ export function seccionCuenta() {
       h('div', { class: 'settings-actions' },
         h('button', { class: 'btn btn-block', type: 'button', disabled: tipo === 'sincronizando', onclick: () => sincronizar() },
           tipo === 'conflicto' ? 'Elegir datos' : '↻ Sincronizar ahora'),
+        editandoClave
+          ? formContrasena()
+          : h('button', { class: 'btn btn-block', type: 'button', onclick: () => { editandoClave = true; pintar(); } }, 'Crear o cambiar contraseña'),
         h('button', { class: 'btn btn-block', type: 'button', onclick: salir }, 'Cerrar sesión')),
     ];
   }
@@ -123,6 +172,7 @@ export function seccionCuenta() {
 
   pintar();
   const q1 = auth.suscribir(pintar);
-  const q2 = sync.suscribir(pintar);
+  // Mientras se escribe la contraseña nueva no se repinta (se borraría lo escrito).
+  const q2 = sync.suscribir(() => { if (!editandoClave) pintar(); });
   return { nodo, quitar: () => { q1(); q2(); } };
 }

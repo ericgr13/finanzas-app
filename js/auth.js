@@ -48,7 +48,10 @@ function mensajeError(status, j) {
   if (/weak_password|password should/i.test(txt)) return 'Contraseña demasiado débil: usa al menos 8 caracteres';
   if (/same_password/i.test(txt)) return 'Es la misma contraseña que ya tenías';
   if (/signups? not allowed|otp_disabled|user not found/i.test(txt)) return 'Este email no tiene cuenta en la app';
-  if (status === 429 || /rate limit|security purposes/i.test(txt)) return 'Espera un poco antes de pedir otro email';
+  const segundos = txt.match(/after (\d+) seconds?/i)?.[1];
+  if (segundos) return `Espera ${segundos} segundos antes de pedir otro email`;
+  if (/email rate limit|over_email_send_rate_limit/i.test(txt)) return 'Se han pedido demasiados emails. Espera hasta 1 hora y pide solo uno';
+  if (status === 429 || /rate limit|security purposes/i.test(txt)) return 'Demasiados intentos seguidos. Espera unos minutos';
   if (/otp_expired|expired|invalid/i.test(txt)) return 'El código no es correcto o ha caducado';
   if (/email/i.test(txt) && status === 400) return 'Revisa el email';
   return j.msg || j.error_description || j.message || `Error ${status}`;

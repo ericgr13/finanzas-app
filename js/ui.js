@@ -1,3 +1,5 @@
+import { partesEuro, euros } from './format.js';
+
 const PROPIEDADES = new Set(['value', 'checked', 'selected']);
 
 /** Crea un elemento: h('div', { class: 'x', onclick: fn }, hijo1, [hijo2, hijo3]) */
@@ -70,3 +72,25 @@ export const campo = (etiqueta, control, id) => {
 /** Input de importe con símbolo € */
 export const inputEuro = (input, grande = false) =>
   h('div', { class: `input-euro${grande ? ' input-big' : ''}` }, input, h('span', { 'aria-hidden': 'true' }, '€'));
+
+/** Importe con los céntimos más pequeños: 1.250,50 € */
+export function dinero(cents, clase = '') {
+  const { entero, resto } = partesEuro(cents);
+  return h('span', { class: `dinero num ${clase}`, 'aria-label': euros(cents) },
+    h('span', { 'aria-hidden': 'true' }, entero),
+    h('small', { 'aria-hidden': 'true' }, resto));
+}
+
+/** Círculo de color con el emoji de una categoría. */
+export const burbuja = (cat, clase = '') => {
+  const el = h('span', { class: `burbuja ${clase}`, 'aria-hidden': 'true' }, cat?.emoji ?? '❔');
+  if (cat?.color) el.style.setProperty('--c', cat.color);
+  return el;
+};
+
+/** Etiqueta de color con emoji y nombre de la categoría. */
+export const chip = (cat) => {
+  const el = h('span', { class: 'chip' }, h('span', { 'aria-hidden': 'true' }, cat?.emoji ?? '❔'), cat?.nombre ?? 'Sin categoría');
+  if (cat?.color) el.style.setProperty('--c', cat.color);
+  return el;
+};

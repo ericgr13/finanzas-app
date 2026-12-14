@@ -2,6 +2,7 @@ import { store } from './store.js';
 import { h, abrirModal, confirmar, toast } from './ui.js';
 import { hoyISO, numero, parseNumero } from './format.js';
 import { seccionCuenta } from './cuenta.js';
+import { TEMAS, MODOS, temaActual, modoActual, aplicarTema, aplicarModo } from './tema.js';
 
 export function abrirAjustes() {
   let quitarCuenta = () => {};
@@ -91,4 +92,28 @@ function exportar() {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   toast('Copia exportada');
+}
+
+/** Modo claro/oscuro y color principal (solo en este dispositivo). */
+function seccionApariencia() {
+  const modo = modoActual();
+  const color = temaActual();
+  return h('section', { class: 'settings-section' },
+    h('h3', null, 'Apariencia'),
+    h('fieldset', { class: 'elegir' },
+      h('legend', { class: 'setting-text' }, 'Modo'),
+      h('div', { class: 'segmented', role: 'radiogroup' }, Object.entries(MODOS).map(([id, nombre]) =>
+        h('label', null,
+          h('input', { type: 'radio', name: 'modo', value: id, checked: id === modo, onchange: () => aplicarModo(id) }),
+          h('span', null, nombre))))),
+    h('fieldset', { class: 'elegir' },
+      h('legend', { class: 'setting-text' }, 'Color principal'),
+      h('div', { class: 'temas' }, Object.entries(TEMAS).map(([id, t]) => {
+        const lbl = h('label', { class: 'tema-opcion' },
+          h('input', { type: 'radio', name: 'tema', value: id, checked: id === color, onchange: () => aplicarTema(id) }),
+          h('i', { 'aria-hidden': 'true' }),
+          t.nombre);
+        lbl.style.setProperty('--c', t.color);
+        return lbl;
+      }))));
 }

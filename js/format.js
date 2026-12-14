@@ -1,4 +1,4 @@
-const fmtEuro = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
+const fmtEuro = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', useGrouping: 'always' });
 const fmtEntero = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 });
 const fmtDecimal = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtPct = new Intl.NumberFormat('es-ES', { style: 'percent', maximumFractionDigits: 1 });
@@ -36,10 +36,10 @@ export function parseNumero(texto) {
 export const centsToInput = (cents) =>
   cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2).replace('.', ',');
 
-export function hoyISO() {
-  const d = new Date();
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
+/** Fecha → "AAAA-MM-DD" (hora local) */
+export const isoDe = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+export const hoyISO = () => isoDe(new Date());
 
 export const mesActual = () => hoyISO().slice(0, 7);
 
@@ -61,3 +61,37 @@ export function fechaCorta(iso) {
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(y, m - 1, d).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
 }
+
+/** Céntimos → { entero: "1.250", resto: ",50 €" } para mostrar los céntimos más pequeños. */
+export function partesEuro(cents) {
+  let entero = '';
+  let resto = '';
+  let enDecimales = false;
+  for (const p of fmtEuro.formatToParts(cents / 100)) {
+    if (p.type === 'decimal') enDecimales = true;
+    if (enDecimales || p.type === 'currency' || p.type === 'literal') resto += p.value;
+    else entero += p.value;
+  }
+  return { entero, resto };
+}
+
+/** "2026-12" → "dic" */
+export function mesCorto(ym) {
+  const [y, m] = ym.split('-').map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString('es-ES', { month: 'short' }).replace('.', '');
+}
+
+/** "2026-12-14" → "Hoy", "Ayer" o "Viernes, 12 de diciembre" */
+export function etiquetaDia(iso) {
+  const hoy = hoyISO();
+  const [y, m, d] = iso.split('-').map(Number);
+  const ayer = new Date();
+  ayer.setDate(ayer.getDate() - 1);
+  if (iso === hoy) return 'Hoy';
+  if (iso === `${ayer.getFullYear()}-${pad(ayer.getMonth() + 1)}-${pad(ayer.getDate())}`) return 'Ayer';
+  const s = new Date(y, m - 1, d).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** "2026-12" → "D" (inicial del mes) */
+export const inicialMes = (ym) => mesCorto(ym).charAt(0).toUpperCase();

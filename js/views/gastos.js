@@ -1,77 +1,193 @@
 import { store, uid } from '../store.js';
-import { euros, eurosCorto, pctDe, parseEuros, numero, hoyISO, mesActual, fechaCorta } from '../format.js';
-import { h, abrirModal, confirmar, toast, campo, inputEuro } from '../ui.js';
+import { euros, eurosCorto, parseEuros, numero, hoyISO, isoDe, mesActual, sumarMes, inicialMes, mesLabel, etiquetaDia, fechaCorta } from '../format.js';
+import { h, abrirModal, confirmar, toast, campo, inputEuro, dinero, chip } from '../ui.js';
+import { icono, anillo } from '../iconos.js';
 import { mesSeleccionado, selectorMes, irAMes } from '../mes.js';
-import { calcularRedondeo, categoriasDeTipo, gastosDelMes, gastadoPorCategoria, redondeoDelMes, mesDe, sumar, repartoMes, importeCat } from '../calculos.js';
+import { calcularRedondeo, categoriasDeTipo, gastosDelMes, gastadoPorCategoria, redondeoDelMes, mesDe, sumar, repartoMes, importeCat, totalPorTipo, totalFijos, gastadoMes } from '../calculos.js';
 
 let ultimaCategoria = null;
+let ultimaFecha = null; // se mantiene entre gastos (para apuntar la semana de golpe)
+
+const CERCA = 0.85; // a partir de aquí el presupuesto se pinta en naranja
 
 export default {
   id: 'gastos',
   titulo: 'Gastos',
-  icono: '🧾',
   render(el) {
     const s = store.get();
     const mes = mesSeleccionado();
     const rep = repartoMes(s, mes);
     // Más recientes primero (a igual fecha, el último añadido arriba)
     const delMes = gastosDelMes(s, mes).reverse().sort((a, b) => b.fecha.localeCompare(a.fecha));
-    const gastado = gastadoPorCategoria(delMes);
+    const gastado = gastadoPorCategoria(delMes, rep.fijos);
     const categorias = categoriasDeTipo(s, 'gasto');
-    const nombreCat = new Map(s.categorias.map((c) => [c.id, c.nombre]));
+    const porId = new Map(s.categorias.map((c) => [c.id, c]));
     const redondeo = redondeoDelMes(s, mes);
+    const presupuesto = totalPorTipo(s, rep, 'gasto');
+    const fijos = totalFijos(rep);
+    const variables = sumar(delMes, (g) => g.importe);
 
     el.append(
       selectorMes(),
 
+      cabecera(mes, presupuesto, fijos, variables, delMes),
+
       (s.ajustes.redondeoING || redondeo > 0) &&
         h('section', { class: 'card redondeo-banner' },
-          h('span', null, 'Redondeo este mes:'),
-          h('strong', { class: 'num' }, euros(redondeo))),
+          h('span', null, 'Redondeo ING este mes'),
+          dinero(redondeo, 'medio')),
 
-      h('button', { class: 'btn btn-primary btn-block', type: 'button', onclick: formGasto }, '+ Añadir gasto'),
+      categorias.length > 0 && [
+        h('div', { class: 'seccion-titulo' }, h('h2', null, 'Presupuestos'), h('a', { class: 'link', href: '#nomina' }, 'Categorías ›')),
+        h('section', { class: 'card' },
+          h('div', { class: 'circulos' }, categorias.map((c) => circulo(c, importeCat(rep, c.id), gastado.get(c.id) || 0)))),
+      ],
 
-      categorias.length
-        ? h('div', { class: 'donuts' }, categorias.map((c) => donut(c, importeCat(rep, c.id), gastado.get(c.id) || 0)))
-        : h('p', { class: 'card empty' }, 'Crea categorías de tipo Gasto en Nómina para ver los gráficos.'),
+      h('div', { class: 'seccion-titulo' }, h('h2', null, 'Gasto por mes')),
+      porMes(s, mes),
 
-      h('section', { class: 'card' },
-        h('div', { class: 'card-head' },
-          h('h2', null, 'Gastos del mes'),
-          h('strong', { class: 'num' }, euros(sumar(delMes, (g) => g.importe)))),
-        delMes.length
-          ? h('ul', { class: 'list' }, delMes.map((g) => filaGasto(g, nombreCat.get(g.categoriaId) ?? 'Sin categoría')))
-          : h('p', { class: 'empty' }, 'No hay gastos este mes.')),
+      h('div', { class: 'seccion-titulo' },
+        h('h2', null, 'Gastos variables'),
+        h('button', { class: 'link', type: 'button', onclick: formGasto }, 'Añadir ›')),
+      delMes.length
+        ? listaPorDias(delMes, porId)
+        : h('button', { class: 'vacio-accion', type: 'button', onclick: formGasto },
+          h('strong', null, 'Aún no hay gastos este mes'),
+          h('span', null, 'Apunta aquí lo que vayas gastando: compra, comidas fuera, gasolina…')),
     );
   },
 };
 
-function donut(cat, presupuesto, gastado) {
-  const p = presupuesto > 0 ? gastado / presupuesto : gastado > 0 ? Infinity : 0;
-  const pasado = p > 1;
-  return h('div', { class: 'card donut-card' },
-    h('div', {
-      class: `donut${pasado ? ' over' : ''}`,
-      style: `--p:${Math.min(p, 1) * 100}`,
-      role: 'img',
-      'aria-label': `${cat.nombre}: ${euros(gastado)} de ${euros(presupuesto)}`,
-    },
-      h('div', { class: 'donut-hole' },
-        h('span', { class: 'donut-amount num' }, `${eurosCorto(gastado)} / ${eurosCorto(presupuesto)} €`),
-        h('span', { class: 'donut-pct num' }, pctDe(gastado, presupuesto)))),
-    h('span', { class: 'donut-name' }, cat.nombre));
+/** Lo que queda del presupuesto y el ritmo de gasto del mes. */
+function cabecera(mes, presupuesto, fijos, variables, gastos) {
+  const queda = presupuesto - fijos - variables;
+  return h('section', { class: `card hero centrado${queda < 0 ? ' estado-error' : ''}` },
+    h('div', { class: 'hero-cifra' },
+      dinero(Math.abs(queda), 'grande'),
+      h('span', { class: 'hero-nota' }, queda < 0 ? 'de más' : 'restantes')),
+    h('div', { class: 'hero-sub' }, `de ${euros(presupuesto)} presupuestados`),
+    h('div', { class: 'metricas' },
+      h('div', { class: 'metrica' }, h('span', null, 'Fijos'), dinero(fijos)),
+      h('div', { class: 'metrica' }, h('span', null, 'Variables'), dinero(variables))),
+    ritmo(mes, Math.max(0, presupuesto - fijos), gastos));
 }
 
-function filaGasto(g, categoria) {
+/**
+ * Línea del gasto variable acumulado frente al ritmo ideal
+ * (repartir lo disponible tras los fijos a partes iguales en el mes).
+ */
+function ritmo(ym, disponible, gastos) {
+  const [y, m] = ym.split('-').map(Number);
+  const dias = new Date(y, m, 0).getDate();
+  const hoy = hoyISO();
+  const hasta = ym < mesDe(hoy) ? dias : ym === mesDe(hoy) ? Number(hoy.slice(8)) : 0;
+  if (!hasta || !(disponible > 0)) return null;
+
+  const porDia = new Array(dias + 1).fill(0);
+  for (const g of gastos) porDia[Number(g.fecha.slice(8))] += g.importe;
+  const acumulado = [0];
+  for (let d = 1; d <= hasta; d++) acumulado.push(acumulado[d - 1] + porDia[d]);
+
+  const total = acumulado[hasta];
+  const ideal = (disponible * hasta) / dias;
+  const max = Math.max(disponible, total) * 1.08;
+  const W = 300;
+  const H = 110;
+  const x = (d) => ((d / dias) * W).toFixed(1);
+  const yv = (v) => (H - (v / max) * H).toFixed(1);
+  const puntos = acumulado.map((v, d) => `${x(d)},${yv(v)}`).join(' ');
+  const diferencia = ideal - total;
+
+  const t = document.createElement('template');
+  t.innerHTML = `<svg class="ritmo-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">` +
+    `<line class="ritmo-ideal" x1="0" y1="${H}" x2="${W}" y2="${yv(disponible)}" vector-effect="non-scaling-stroke"/>` +
+    `<polyline class="ritmo-area" points="0,${H} ${puntos} ${x(hasta)},${H}"/>` +
+    `<polyline class="ritmo-linea" points="${puntos}" vector-effect="non-scaling-stroke"/></svg>`;
+  const svg = t.content.firstChild;
+
+  const punto = h('span', { class: 'ritmo-punto', style: `left:${x(hasta) / W * 100}%;top:${yv(total) / H * 100}%` });
+  const etiqueta = h('span', { class: `ritmo-etiqueta ${diferencia >= 0 ? 'bien' : 'mal'}`, style: `left:${x(hasta) / W * 100}%;top:${yv(total) / H * 100}%` },
+    `${euros(Math.abs(diferencia))} ${diferencia >= 0 ? 'por debajo' : 'por encima'}`);
+
+  return h('div', {
+    class: `ritmo ${diferencia >= 0 ? 'bien' : 'mal'}`,
+    role: 'img',
+    'aria-label': `Llevas ${euros(total)} en gastos variables; al ritmo ideal llevarías ${euros(ideal)}`,
+  }, svg, punto, etiqueta);
+}
+
+/** Círculo de presupuesto de una categoría: verde, naranja (cerca) o rojo (te pasas). */
+function circulo(cat, presupuesto, gastado) {
+  const p = presupuesto > 0 ? gastado / presupuesto : gastado > 0 ? 1 : 0;
+  const estado = gastado > presupuesto ? 'mal' : p >= CERCA ? 'cerca' : 'bien';
+  const resto = presupuesto - gastado;
+  const caja = h('div', {
+    class: `circulo ${estado}`,
+    role: 'img',
+    'aria-label': `${cat.nombre}: ${euros(gastado)} de ${euros(presupuesto)}`,
+  },
+    h('div', { class: 'circulo-anillo' },
+      anillo(p, { grosor: 9 }),
+      h('span', { class: 'circulo-emoji', 'aria-hidden': 'true' }, cat.emoji)),
+    h('strong', { class: 'circulo-importe num' }, `${eurosCorto(Math.abs(resto))} €`),
+    h('span', { class: 'circulo-nota' }, resto < 0 ? 'de más' : 'restan'),
+    h('span', { class: 'circulo-nombre' }, cat.nombre));
+  caja.style.setProperty('--cat', cat.color);
+  return caja;
+}
+
+/** Barras con el gasto total (fijos + variables) de los 12 meses hasta el elegido. */
+function porMes(s, ym) {
+  const meses = Array.from({ length: 12 }, (_, i) => sumarMes(ym, i - 11));
+  const datos = meses.map((m) => ({ m, v: gastadoMes(s, m), tope: totalPorTipo(s, repartoMes(s, m), 'gasto') }));
+  const actual = datos[datos.length - 1];
+  const max = Math.max(...datos.map((d) => d.v), actual.tope) * 1.1;
+  if (!(max > 0)) return h('section', { class: 'card' }, h('p', { class: 'empty' }, 'Todavía no hay gastos.'));
+
+  const lineaTop = 100 - (actual.tope / max) * 100;
+  return h('section', { class: 'card' },
+    h('div', { class: 'meses-cabecera' },
+      h('div', null, h('span', { class: 'mini-label' }, `Gastado en ${mesLabel(ym)}`), dinero(actual.v, 'medio')),
+      actual.tope > 0 && h('span', { class: `meses-dif ${actual.v > actual.tope ? 'mal' : 'bien'}` },
+        `${euros(Math.abs(actual.tope - actual.v))} ${actual.v > actual.tope ? 'de más' : 'por debajo'}`)),
+    h('div', { class: 'barras-mes' },
+      actual.tope > 0 && h('div', { class: 'linea-tope', style: `top:calc((100% - 20px) * ${(lineaTop / 100).toFixed(4)})` },
+        h('span', { class: 'num' }, eurosCorto(actual.tope))),
+      datos.map((d) =>
+        h('button', {
+          class: `barra-mes ${d.tope > 0 && d.v > d.tope ? 'mal' : 'bien'}${d.m === ym ? ' actual' : ''}`,
+          type: 'button',
+          title: `${mesLabel(d.m)}: ${euros(d.v)}`,
+          'aria-label': `${mesLabel(d.m)}: ${euros(d.v)}`,
+          onclick: () => irAMes(d.m),
+        },
+          h('span', { class: 'barra-mes-pista' }, h('span', { style: `height:${Math.max(d.v ? 3 : 0, (d.v / max) * 100)}%` })),
+          h('span', { class: 'barra-mes-eje' }, inicialMes(d.m))))));
+}
+
+function listaPorDias(gastos, porId) {
+  const grupos = new Map();
+  for (const g of gastos) {
+    if (!grupos.has(g.fecha)) grupos.set(g.fecha, []);
+    grupos.get(g.fecha).push(g);
+  }
+  return h('section', { class: 'card lista-dias' },
+    [...grupos].map(([fecha, lista]) => [
+      h('h3', { class: 'dia' }, etiquetaDia(fecha)),
+      h('ul', { class: 'list' }, lista.map((g) => filaGasto(g, porId.get(g.categoriaId)))),
+    ]));
+}
+
+function filaGasto(g, cat) {
   return h('li', { class: 'row' },
     h('div', { class: 'row-main' },
       h('span', { class: 'row-info' },
-        h('span', { class: 'row-title' }, g.nota || categoria),
-        h('span', { class: 'row-sub' }, `${fechaCorta(g.fecha)} · ${categoria}`)),
+        h('span', { class: 'row-title' }, g.nota || cat?.nombre || 'Gasto'),
+        chip(cat)),
       h('span', { class: 'row-end' },
-        h('strong', { class: 'num' }, euros(g.importe)),
+        dinero(g.importe),
         g.redondeo > 0 && h('span', { class: 'row-extra num' }, `+${euros(g.redondeo)} ING`))),
-    h('button', { class: 'icon-btn danger', type: 'button', 'aria-label': 'Borrar gasto', onclick: () => borrarGasto(g) }, '🗑'));
+    h('button', { class: 'icon-btn danger', type: 'button', 'aria-label': 'Borrar gasto', onclick: () => borrarGasto(g) }, icono('papelera')));
 }
 
 async function borrarGasto(g) {
@@ -80,21 +196,88 @@ async function borrarGasto(g) {
   toast('Gasto borrado');
 }
 
-function formGasto() {
+const INICIAL_DIA = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
+
+/** Últimos 7 días, del más antiguo a hoy: [{ iso, inicial, dia }] */
+function ultimos7Dias() {
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (6 - i));
+    return { iso: isoDe(d), inicial: INICIAL_DIA[d.getDay()], dia: d.getDate() };
+  });
+}
+
+/** Píldoras con los últimos 7 días y "Otro día" (abre el calendario). */
+function selectorDia(inicial, alCambiar) {
+  let elegida = inicial;
+  const caja = h('div', { class: 'dias', role: 'radiogroup', 'aria-label': 'Fecha del gasto' });
+  const calendario = h('input', {
+    type: 'date',
+    class: 'dia-calendario',
+    'aria-label': 'Elegir otro día',
+    onchange: (e) => { if (e.target.value) elegir(e.target.value); },
+  });
+
+  function elegir(iso) {
+    elegida = iso;
+    pintar();
+    alCambiar(iso);
+  }
+
+  function abrirCalendario() {
+    calendario.value = elegida;
+    try {
+      calendario.showPicker();
+    } catch {
+      calendario.classList.add('visible');
+      calendario.focus();
+    }
+  }
+
+  function pintar() {
+    const dias = ultimos7Dias();
+    const hoy = hoyISO();
+    const enLista = dias.some((d) => d.iso === elegida);
+    const pildora = (contenido, activa, onclick, etiqueta) =>
+      h('button', { class: `dia-pildora${activa ? ' activa' : ''}`, type: 'button', role: 'radio', 'aria-checked': activa ? 'true' : 'false', 'aria-label': etiqueta, onclick }, contenido);
+    caja.replaceChildren(
+      ...dias.map((d) => pildora(
+        [h('small', null, d.inicial), h('strong', null, d.dia)],
+        d.iso === elegida,
+        () => elegir(d.iso),
+        d.iso === hoy ? `Hoy, ${etiquetaDia(d.iso)}` : etiquetaDia(d.iso))),
+      pildora(
+        enLista ? [h('small', null, 'Otro'), h('strong', null, 'día')] : [h('small', null, 'Otro día'), h('strong', null, fechaCorta(elegida))],
+        !enLista,
+        abrirCalendario,
+        enLista ? 'Otro día' : `Otro día: ${etiquetaDia(elegida)}`),
+      calendario);
+  }
+
+  pintar();
+  return caja;
+}
+
+export function formGasto() {
   const s = store.get();
   const categorias = categoriasDeTipo(s, 'gasto');
   if (!categorias.length) return toast('Primero crea una categoría de tipo Gasto');
   const { redondeoING, multiplicadorING: mult } = s.ajustes;
 
   const mes = mesSeleccionado();
+  // La fecha elegida se mantiene para el siguiente gasto.
+  let fecha = ultimaFecha ?? (mes === mesActual() ? hoyISO() : `${mes}-01`);
+  let anadidos = 0;
+  let sumaAnadidos = 0;
 
   abrirModal('Añadir gasto', (cerrar) => {
-    const fecha = h('input', { type: 'date', required: true, value: mes === mesActual() ? hoyISO() : `${mes}-01` });
     const importe = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0,00' });
     const seleccion = categorias.some((c) => c.id === ultimaCategoria) ? ultimaCategoria : categorias[0].id;
     const categoria = h('select', null,
-      categorias.map((c) => h('option', { value: c.id, selected: c.id === seleccion }, c.nombre)));
+      categorias.map((c) => h('option', { value: c.id, selected: c.id === seleccion }, `${c.emoji} ${c.nombre}`)));
     const nota = h('input', { type: 'text', maxlength: 80, autocomplete: 'off', placeholder: 'Opcional' });
+    const resumen = h('p', { class: 'anadidos', 'aria-live': 'polite', hidden: true });
+    const btnCerrar = h('button', { class: 'btn', type: 'button', onclick: cerrar }, 'Cancelar');
 
     const conING = redondeoING ? h('input', { type: 'checkbox', checked: true }) : null;
     const preview = redondeoING ? h('p', { class: 'redondeo-preview', 'aria-live': 'polite' }) : null;
@@ -115,17 +298,20 @@ function formGasto() {
     conING?.addEventListener('change', actualizar);
     actualizar();
 
+    const dias = selectorDia(fecha, (iso) => { fecha = iso; ultimaFecha = iso; });
+
     const form = h('form', {
       class: 'form',
       novalidate: true,
       onsubmit: (e) => {
         e.preventDefault();
+        const otro = e.submitter?.value === 'otro';
         const imp = parseEuros(importe.value);
-        if (!fecha.value) return toast('Pon una fecha');
+        if (!fecha) return toast('Elige un día');
         if (!(imp > 0)) return toast('Importe no válido');
         const gasto = {
           id: uid('g'),
-          fecha: fecha.value,
+          fecha,
           importe: imp,
           categoriaId: categoria.value,
           nota: nota.value.trim(),
@@ -133,21 +319,40 @@ function formGasto() {
           redondeo: redondeoActual(),
         };
         ultimaCategoria = gasto.categoriaId;
+        ultimaFecha = fecha;
         store.update((st) => { st.gastos.push(gasto); });
-        if (mesDe(gasto.fecha) !== mes) irAMes(mesDe(gasto.fecha));
-        cerrar();
-        toast('Gasto añadido');
+        if (mesDe(gasto.fecha) !== mesSeleccionado()) irAMes(mesDe(gasto.fecha));
+
+        if (!otro) {
+          cerrar();
+          toast('Gasto añadido');
+          return;
+        }
+        // Queda abierto con la misma fecha y categoría para el siguiente.
+        anadidos++;
+        sumaAnadidos += imp;
+        resumen.hidden = false;
+        btnCerrar.textContent = 'Terminar';
+        resumen.textContent = `✓ ${anadidos} ${anadidos === 1 ? 'gasto añadido' : 'gastos añadidos'} · ${euros(sumaAnadidos)}`;
+        importe.value = '';
+        nota.value = '';
+        actualizar();
+        importe.focus();
+        toast(`Añadido: ${euros(imp)} · ${etiquetaDia(fecha)}`);
       },
     },
+      resumen,
+      h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Día'), dias),
       campo('Importe', inputEuro(importe, true), 'gasto-importe'),
-      campo('Fecha', fecha, 'gasto-fecha'),
       campo('Categoría', categoria, 'gasto-categoria'),
       campo('Nota', nota, 'gasto-nota'),
       conING && h('label', { class: 'check' }, conING, 'Pagado con ING'),
       preview,
       h('div', { class: 'form-actions' },
-        h('button', { class: 'btn', type: 'button', onclick: cerrar }, 'Cancelar'),
-        h('button', { class: 'btn btn-primary', type: 'submit' }, 'Guardar')));
+        btnCerrar,
+        h('button', { class: 'btn btn-primary', type: 'submit', value: 'guardar' }, 'Guardar')),
+      h('button', { class: 'btn btn-block btn-otro', type: 'submit', value: 'otro' }, icono('mas'), 'Guardar y añadir otro'));
+    setTimeout(() => importe.focus(), 50);
     return form;
   });
 }

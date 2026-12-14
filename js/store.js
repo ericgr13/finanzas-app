@@ -1,6 +1,9 @@
 import { toast } from './ui.js';
 import { mesActual } from './format.js';
 
+/** Colores para elegir al crear una categoría. */
+export const COLORES_CATEGORIA = ['#ef4444', '#f97316', '#f59e0b', '#eab308', '#84cc16', '#22c55e', '#14b8a6', '#0ea5e9', '#3b82f6', '#6366f1', '#a855f7', '#ec4899'];
+
 const CLAVE = 'finanzas-app';
 export const VERSION = 2;
 
@@ -8,8 +11,8 @@ export const VERSION = 2;
  * Estructura (importes en céntimos):
  * {
  *   version,
- *   categorias: [{ id, nombre, tipo: 'gasto' | 'ahorro' }],
- *   meses:      { 'AAAA-MM': { nomina, importes: { categoriaId: céntimos } } },
+ *   categorias: [{ id, nombre, tipo: 'gasto' | 'ahorro', emoji, color: '#rrggbb' }],
+ *   meses:      { 'AAAA-MM': { nomina, importes: { categoriaId: céntimos }, fijos: [{ id, nombre, importe, categoriaId }] } },
  *   gastos:     [{ id, fecha: 'AAAA-MM-DD', importe, categoriaId, nota, ing, redondeo }],
  *   ajustes:    { redondeoING, multiplicadorING }
  * }
@@ -44,7 +47,15 @@ function normalizarMeses(meses) {
     if (!/^\d{4}-\d{2}$/.test(ym) || !m || typeof m !== 'object') continue;
     const importes = {};
     for (const [id, v] of Object.entries(m.importes || {})) importes[id] = centimos(v);
-    out[ym] = { nomina: centimos(m.nomina), importes };
+    const fijos = (Array.isArray(m.fijos) ? m.fijos : [])
+      .filter((f) => f && f.id != null && typeof f.nombre === 'string')
+      .map((f) => ({
+        id: String(f.id),
+        nombre: f.nombre.trim(),
+        importe: centimos(f.importe),
+        categoriaId: f.categoriaId != null ? String(f.categoriaId) : null,
+      }));
+    out[ym] = { nomina: centimos(m.nomina), importes, fijos };
   }
   return out;
 }
@@ -60,10 +71,12 @@ function normalizar(d) {
     version: VERSION,
     categorias: d.categorias
       .filter((c) => c && c.id != null && typeof c.nombre === 'string')
-      .map((c) => ({
+      .map((c, i) => ({
         id: String(c.id),
         nombre: c.nombre.trim(),
         tipo: c.tipo === 'ahorro' ? 'ahorro' : 'gasto',
+        emoji: typeof c.emoji === 'string' && c.emoji.trim() && c.emoji.length <= 16 ? c.emoji.trim() : (c.tipo === 'ahorro' ? '🐷' : '💸'),
+        color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color.toLowerCase() : COLORES_CATEGORIA[i % COLORES_CATEGORIA.length],
       })),
     meses: normalizarMeses(d.meses),
     gastos: d.gastos

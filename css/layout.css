@@ -1,60 +1,91 @@
+/* ---------- Cabecera: título y pestañas sobre el color principal ---------- */
 .app-header {
   position: sticky;
   top: 0;
   z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: calc(var(--header-h) + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) 12px 0 16px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  padding: calc(env(safe-area-inset-top) + 10px) 0 10px;
+  background: var(--cabecera-solida);
+  color: var(--cab-texto);
 }
 
-.app-header h1 { font-size: 1.2rem; font-weight: 700; }
+.app-titulo {
+  text-align: center;
+  font-size: 1.7rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin-bottom: 8px;
+}
 
+.pestanas {
+  display: flex;
+  gap: 4px;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 0 calc(50% - 60px);
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+}
+
+.pestanas::-webkit-scrollbar { display: none; }
+
+.pestana {
+  flex: none;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1.5px solid transparent;
+  color: color-mix(in srgb, var(--cab-texto) 62%, transparent);
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-decoration: none;
+  scroll-snap-align: center;
+  transition: color 0.2s, background 0.2s, border-color 0.2s;
+}
+
+.pestana[aria-current="page"] {
+  color: var(--cab-texto);
+  border-color: color-mix(in srgb, var(--cab-texto) 70%, transparent);
+  background: color-mix(in srgb, var(--cab-texto) 14%, transparent);
+}
+
+/* ---------- Contenido ---------- */
 .app-main {
   max-width: 640px;
   margin: 0 auto;
-  padding: 16px 16px calc(var(--nav-h) + env(safe-area-inset-bottom) + 24px);
+  padding: 8px 16px calc(env(safe-area-inset-bottom) + 110px);
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
-.app-nav {
+/* ---------- Botón flotante (Ajustes y Añadir) ---------- */
+.fab {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 10;
+  right: max(16px, calc((100% - 640px) / 2 + 16px));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 20;
   display: flex;
-  justify-content: center;
-  height: calc(var(--nav-h) + env(safe-area-inset-bottom));
-  padding-bottom: env(safe-area-inset-bottom);
-  background: var(--surface);
-  border-top: 1px solid var(--border);
-}
-
-.nav-item {
-  flex: 1;
-  max-width: 160px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  color: var(--muted);
-  text-decoration: none;
-  font-size: 0.75rem;
-}
-
-.nav-icon {
-  font-size: 1.25rem;
-  line-height: 1;
-  padding: 4px 18px;
+  gap: 4px;
+  padding: 6px;
   border-radius: 999px;
+  background: var(--modal-bg);
+  border: 1px solid var(--card-borde);
+  box-shadow: var(--sombra-fuerte);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
 }
 
-.nav-item[aria-current="page"] { color: var(--primary); font-weight: 600; }
-.nav-item[aria-current="page"] .nav-icon { background: var(--primary-soft); }
+.fab-btn {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+}
+
+.fab-btn:last-child { background: var(--primary); color: var(--primary-contrast); }
+.fab-btn .ico { width: 26px; height: 26px; }
+.fab-btn:active { transform: scale(0.94); }

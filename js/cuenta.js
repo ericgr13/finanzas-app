@@ -12,7 +12,32 @@ const TEXTOS = {
   error: 'No se pudo sincronizar',
 };
 
-let emailEnviado = ''; // para seguir en el paso del código si se reabre Ajustes
+/*
+ * Email al que se envió el código. Se guarda (1 hora) para seguir en el paso del código
+ * aunque se reabra Ajustes o el iPhone recargue la app al volver del Correo.
+ */
+const CLAVE_EMAIL = 'finanzas-email-enviado';
+const UNA_HORA = 60 * 60 * 1000;
+
+function leerEmailEnviado() {
+  try {
+    const { email, hora } = JSON.parse(localStorage.getItem(CLAVE_EMAIL)) || {};
+    return email && Date.now() - hora < UNA_HORA ? email : '';
+  } catch {
+    return '';
+  }
+}
+
+function recordarEmail(email) {
+  emailEnviado = email;
+  if (email) localStorage.setItem(CLAVE_EMAIL, JSON.stringify({ email, hora: Date.now() }));
+  else localStorage.removeItem(CLAVE_EMAIL);
+}
+
+let emailEnviado = leerEmailEnviado();
+
+/** Abre Ajustes solo si había un inicio de sesión a medias (al volver del Correo). */
+export const inicioPendiente = () => !auth.sesion() && !!leerEmailEnviado();
 
 /** Sección "Sincronización" de Ajustes. Devuelve { nodo, quitar }. */
 export function seccionCuenta() {
@@ -25,7 +50,7 @@ export function seccionCuenta() {
 
   function pasoEmail() {
     const email = h('input', { type: 'email', autocomplete: 'email', required: true, placeholder: 'tu@email.com' });
-    const enviar = h('button', { class: 'btn btn-primary btn-block', type: 'submit' }, 'Enviarme un enlace');
+    const enviar = h('button', { class: 'btn btn-primary btn-block', type: 'submit' }, 'Enviarme un código');
     return [
       h('p', { class: 'setting-text' }, 'Entra con tu email para guardar tus datos en la nube y verlos en todos tus dispositivos.'),
       h('form', {
@@ -35,7 +60,7 @@ export function seccionCuenta() {
           enviar.disabled = true;
           try {
             await auth.enviarEmail(email.value.trim());
-            emailEnviado = email.value.trim();
+            recordarEmail(email.value.trim());
             pintar();
           } catch (err) {
             toast(err.message);
@@ -50,7 +75,8 @@ export function seccionCuenta() {
     const codigo = h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 10, required: true, placeholder: 'Código', 'aria-label': 'Código del email' });
     const entrar = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Entrar');
     return [
-      h('p', { class: 'setting-text' }, `Te hemos enviado un email a ${emailEnviado}. Abre el enlace en este dispositivo o escribe aquí el código.`),
+      h('p', { class: 'setting-text' }, `Te hemos enviado un email a ${emailEnviado}. Escribe aquí el código que aparece en él.`),
+      h('p', { class: 'setting-text muted' }, 'En el iPhone no pulses el enlace del email: se abriría en Safari y no en la app.'),
       h('form', {
         class: 'form',
         onsubmit: async (e) => {
@@ -58,7 +84,7 @@ export function seccionCuenta() {
           entrar.disabled = true;
           try {
             await auth.verificarCodigo(emailEnviado, codigo.value.replace(/\s/g, ''));
-            emailEnviado = '';
+            recordarEmail('');
             toast('Sesión iniciada');
           } catch (err) {
             toast(err.message);
@@ -68,7 +94,7 @@ export function seccionCuenta() {
       },
       h('div', { class: 'field' }, codigo),
       h('div', { class: 'form-actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { emailEnviado = ''; pintar(); } }, 'Otro email'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { recordarEmail(''); pintar(); } }, 'Otro email'),
         entrar)),
     ];
   }

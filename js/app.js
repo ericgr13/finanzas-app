@@ -1,5 +1,6 @@
 import { registrarVista, iniciarRouter } from './router.js';
 import { abrirAjustes } from './settings.js';
+import { inicioPendiente } from './cuenta.js';
 import { auth } from './auth.js';
 import { iniciarSync } from './sync.js';
 import { toast } from './ui.js';
@@ -34,6 +35,8 @@ btnAnadir.addEventListener('click', formGasto);
 
 iniciarSync();
 if (retornoLogin) toast(retornoLogin.error || 'Sesión iniciada');
+// Si el iPhone recargó la app al ir al Correo a por el código, se vuelve al paso del código.
+else if (inicioPendiente()) abrirAjustes();
 
 // En el ordenador de desarrollo no se guarda la app sin conexión: siempre se ve la versión nueva.
 const enDesarrollo = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);

@@ -772,5 +772,12 @@ button.objetivo:active { opacity: 0.75; }
 
 /* Cuentas */
 .segmented-2x2 { display: grid; grid-template-columns: 1fr 1fr; border-radius: 18px; }
-.row-end.negativo { flex-direction: row; align-items: baseline; color: var(--danger); }
+.negativo { display: inline-flex; align-items: baseline; color: var(--danger); }
+.negativo .grande { color: var(--danger); }
+.row-end.positivo { color: var(--ok); }
+.hero .form-actions { justify-content: center; margin-top: 14px; }
+.ficha-cuenta { display: flex; flex-direction: column; gap: 12px; }
+.ficha-cuenta .form-actions > .btn { flex: 1; }
+.ficha-saldo { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 0 8px; }
+.ficha-cuenta .list { max-height: 45vh; overflow-y: auto; }
 

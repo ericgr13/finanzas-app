@@ -22,6 +22,7 @@ const cuentaING = () => ({ id: CUENTA_ING, nombre: 'ING', emoji: '🏦', tipo: '
  *   meses:      { 'AAAA-MM': { nomina, importes: { categoriaId: céntimos }, fijos: [{ id, nombre, importe, categoriaId }] } },
  *   cuentas:    [{ id, nombre, emoji, tipo: 'diario' | 'recibos' | 'ahorro' | 'objetivo', inicial (puede ser negativo) }],
  *   gastos:     [{ id, fecha: 'AAAA-MM-DD', importe, categoriaId, cuentaId, nota, ing, redondeo }],
+ *   ingresos:   [{ id, fecha: 'AAAA-MM-DD', importe, cuentaId, nota }]   (dinero que entra en una cuenta)
  *   objetivos:  [{ id, nombre, objetivo, limite: 'AAAA-MM', categoriaId, inicial, desde: 'AAAA-MM' }],
  *   ajustes:    { redondeoING, multiplicadorING }
  * }
@@ -33,6 +34,7 @@ const vacio = () => ({
   meses: {},
   cuentas: [cuentaING()],
   gastos: [],
+  ingresos: [],
   objetivos: [],
   ajustes: { redondeoING: false, multiplicadorING: 1 },
 });
@@ -82,7 +84,7 @@ function normalizarCuentas(lista) {
       id: String(c.id),
       nombre: c.nombre.trim(),
       emoji: typeof c.emoji === 'string' && c.emoji.trim() && c.emoji.length <= 16 ? c.emoji.trim() : '🏦',
-      tipo: Object.hasOwn(TIPOS_CUENTA, c.tipo) ? c.tipo : 'diario',
+      tipo: Object.prototype.hasOwnProperty.call(TIPOS_CUENTA, c.tipo) ? c.tipo : 'diario',
       inicial: entero(c.inicial),
     }));
   return cuentas.length ? cuentas : [cuentaING()];
@@ -123,6 +125,15 @@ function normalizar(d) {
         nota: texto(g.nota),
         ing: !!g.ing,
         redondeo: centimos(g.redondeo),
+      })),
+    ingresos: (Array.isArray(d.ingresos) ? d.ingresos : [])
+      .filter((g) => g && g.id != null && /^\d{4}-\d{2}-\d{2}$/.test(g.fecha))
+      .map((g) => ({
+        id: String(g.id),
+        fecha: g.fecha,
+        importe: centimos(g.importe),
+        cuentaId: ids.has(String(g.cuentaId)) ? String(g.cuentaId) : porDefecto,
+        nota: texto(g.nota),
       })),
     objetivos: (Array.isArray(d.objetivos) ? d.objetivos : [])
       .filter((o) => o && o.id != null && typeof o.nombre === 'string' && MES.test(o.limite))
@@ -193,7 +204,7 @@ export const store = {
     guardar();
     avisar();
   },
-  tieneDatos: () => estado.categorias.length > 0 || estado.gastos.length > 0 || estado.objetivos.length > 0 || Object.keys(estado.meses).length > 0,
+  tieneDatos: () => estado.categorias.length > 0 || estado.gastos.length > 0 || estado.ingresos.length > 0 || estado.objetivos.length > 0 || Object.keys(estado.meses).length > 0,
   /** Avisa de cambios hechos en este dispositivo (no de los que llegan de la nube). */
   alCambiarLocal(fn) {
     cambiosLocales.add(fn);

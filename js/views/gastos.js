@@ -261,7 +261,7 @@ function ultimos7Dias() {
  * del propio móvil. Las píldoras se crean una vez y solo se actualizan (no se rehacen),
  * para no cerrar el calendario mientras se usa.
  */
-function selectorDia(inicial, alCambiar) {
+export function selectorDia(inicial, alCambiar) {
   let elegida = inicial;
   const dias = ultimos7Dias();
   const hoy = hoyISO();
@@ -316,7 +316,8 @@ function selectorDia(inicial, alCambiar) {
   return h('div', { class: 'dias', role: 'radiogroup', 'aria-label': 'Fecha del gasto' }, botones, otro);
 }
 
-export function formGasto() {
+/** Formulario de gasto. Se le puede pasar la cuenta de la que sale (si no, ING). */
+export function formGasto(cuentaId) {
   const s = store.get();
   const categorias = categoriasDeTipo(s, 'gasto');
   if (!categorias.length) return toast('Primero crea una categoría de tipo Gasto');
@@ -334,7 +335,8 @@ export function formGasto() {
     const categoria = h('select', null,
       categorias.map((c) => h('option', { value: c.id, selected: c.id === seleccion }, `${c.emoji} ${c.nombre}`)));
     // Por defecto sale de ING (si se borró, de la primera cuenta).
-    const cuentaInicial = s.cuentas.some((c) => c.id === CUENTA_ING) ? CUENTA_ING : s.cuentas[0]?.id;
+    const cuentaInicial = s.cuentas.some((c) => c.id === cuentaId) ? cuentaId
+      : s.cuentas.some((c) => c.id === CUENTA_ING) ? CUENTA_ING : s.cuentas[0]?.id;
     const cuenta = h('select', null,
       s.cuentas.map((c) => h('option', { value: c.id, selected: c.id === cuentaInicial }, c.emoji + ' ' + c.nombre)));
     const nota = h('input', { type: 'text', maxlength: 80, autocomplete: 'off', placeholder: 'Opcional' });

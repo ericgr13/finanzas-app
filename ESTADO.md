@@ -33,6 +33,7 @@
 - Al borrar una cuenta, sus movimientos pasan a ING (o a la primera cuenta). Las transferencias entre esa cuenta e ING se borran, porque irían de ING a ING.
 - El botón + abre Gasto, Ingreso y Transferencia (todos activos).
 - Sistema de dinero (decidido el 15-12-2026): el dinero de la cuenta de tipo Recibos (Imagin) paga los fijos del mes siguiente. Cubierto para el mes siguiente = saldo de esa cuenta a final de mes − fijos de este mes aún por pagar desde ella. Si no llega, la app dice cuánto pasar. Da igual cuándo se metió el dinero.
+- Rutina mensual: al cobrar, transferencia ING → Imagin (botón "Pasar X € a Imagin" en Plan → Fijos); al cobrarse cada fijo, pulsar "Pagar". Para cuadrar Imagin una vez: primero marcar los fijos ya cobrados y después escribir su saldo real (si no, se restan dos veces).
 - Un fijo pagado se guarda aparte (pagosFijos: fijo, mes, fecha, importe, cuenta) para que no se copie al mes siguiente. Resta del saldo de la cuenta, pero no cuenta dos veces en "gastado" (el fijo ya cuenta en el plan del mes).
 - Los fijos antiguos no tienen día y se pagan desde la cuenta de recibos. Si no hay cuenta de tipo Recibos, se usa ING.
 

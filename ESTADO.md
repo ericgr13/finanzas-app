@@ -15,6 +15,7 @@
 - Ingresos: dinero que entra en una cuenta.
 - Navegación nueva: barra fija abajo (Inicio, Movimientos, botón +, Cuentas, Plan); en ordenador, a la izquierda. Plan agrupa Nómina, Fijos y Objetivos. Ajustes arriba a la derecha. Punto rojo en Plan el día de cobro (Ajustes, por defecto el 4).
 - Transferencias entre cuentas: desde el + y desde la ficha de cada cuenta. Tipo automático según las cuentas (Ahorro, Objetivo, Provisión de recibos, Retirada de ahorro, Traspaso), conceptos sugeridos (primero los más usados) y aviso si el origen queda en negativo. Se ven en Movimientos (con filtro Todos / Gastos / Ingresos / Transferencias) y en la ficha de las dos cuentas; se editan tocándolas y se borran.
+- La app se recarga sola cuando hay una versión nueva, también la anclada en el iPhone (si hay un formulario abierto, espera a la próxima vez que se abra).
 - Inicio: tarjeta "Ahorrado este mes" (transferencias de ahorro y objetivo menos retiradas) frente a lo previsto en la nómina, con barra de progreso y retiradas en rojo.
 
 ## Decisiones
@@ -33,6 +34,7 @@
 ## Falta / problemas abiertos
 - Comprobar en Supabase que las reglas de acceso impiden ver datos de otros usuarios.
 - Probar la sincronización con dos dispositivos a la vez (qué pasa si se edita en ambos sin conexión).
+- Comprobar en el iPhone que la recarga automática funciona con el próximo cambio.
 - Probar en el iPhone real la barra de abajo, el formulario de transferencias y la casilla "Está en negativo" (se probó en el ordenador con una pantalla del tamaño de un móvil).
 - Los gastos y los ingresos todavía no se pueden editar (solo borrar); las transferencias sí.
 - Opcional: añadir `{{ .Token }}` a la plantilla del email en Supabase para recibir también un código de 6 dígitos.

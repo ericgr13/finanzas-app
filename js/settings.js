@@ -68,6 +68,27 @@ export function abrirAjustes() {
       seccionApariencia(),
       cuenta.nodo,
       h('section', { class: 'settings-section' },
+        h('h3', null, 'Nómina'),
+        h('div', { class: 'setting' },
+          h('label', { for: 'dia-cobro' }, 'Día de cobro', h('small', null, 'Ese día sale un punto rojo en Plan para recordarte repartir la nómina')),
+          h('div', { class: 'field' }, h('input', {
+            id: 'dia-cobro',
+            type: 'text',
+            inputmode: 'numeric',
+            maxlength: 2,
+            value: String(ajustes.diaCobro),
+            onchange: (e) => {
+              const v = Number(e.target.value.trim());
+              if (!Number.isInteger(v) || v < 1 || v > 31) {
+                toast('Pon un día del 1 al 31');
+                e.target.value = String(store.get().ajustes.diaCobro);
+                return;
+              }
+              store.update((s) => { s.ajustes.diaCobro = v; });
+              toast(`Día de cobro: ${v}`);
+            },
+          })))),
+      h('section', { class: 'settings-section' },
         h('h3', null, 'Redondeo ING'),
         h('div', { class: 'setting' },
           h('label', { for: 'redondeo-ing' }, 'Redondeo ING', h('small', null, 'Redondea cada gasto al euro siguiente y lo cuenta como ahorro')),

@@ -13,6 +13,8 @@ const MES = /^\d{4}-\d{2}$/;
 export default {
   id: 'objetivos',
   titulo: 'Objetivos',
+  grupo: 'plan',
+  grupoTitulo: 'Plan',
   render(el) {
     const s = store.get();
     const hoy = mesActual();

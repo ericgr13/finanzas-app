@@ -12,7 +12,7 @@ const CERCA = 0.8; // a partir de aquí el presupuesto se pinta en naranja y sal
 
 export default {
   id: 'gastos',
-  titulo: 'Gastos',
+  titulo: 'Movimientos',
   render(el) {
     const s = store.get();
     const mes = mesSeleccionado();

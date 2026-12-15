@@ -12,6 +12,8 @@ import { mesSeleccionado, selectorMes } from '../mes.js';
 export default {
   id: 'fijos',
   titulo: 'Fijos',
+  grupo: 'plan',
+  grupoTitulo: 'Plan',
   render(el) {
     const s = store.get();
     const ym = mesSeleccionado();

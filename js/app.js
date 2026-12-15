@@ -8,31 +8,29 @@ import { icono } from './iconos.js';
 import { iniciarTema } from './tema.js';
 import nomina from './views/nomina.js';
 import fijos from './views/fijos.js';
-import gastos, { formGasto } from './views/gastos.js';
+import gastos from './views/gastos.js';
 import resumen from './views/resumen.js';
 import objetivos from './views/objetivos.js';
 import cuentas from './views/cuentas.js';
+import { iniciarNav } from './nav.js';
 
 iniciarTema();
 
 // Antes del router: al volver del enlace del email la sesión llega en la dirección.
 const retornoLogin = auth.leerRetorno();
 
-// Orden = orden de las pestañas
-[nomina, fijos, gastos, resumen, objetivos, cuentas].forEach(registrarVista);
+// La primera es la que se abre al entrar. Nómina, Fijos y Objetivos van juntas en Plan.
+[resumen, gastos, cuentas, nomina, fijos, objetivos].forEach(registrarVista);
 
+iniciarNav(document.getElementById('barra'));
 iniciarRouter({
   main: document.getElementById('vista'),
-  nav: document.getElementById('nav'),
+  titulo: document.getElementById('titulo'),
 });
 
 const btnAjustes = document.getElementById('btn-ajustes');
 btnAjustes.append(icono('ajustes'));
 btnAjustes.addEventListener('click', abrirAjustes);
-
-const btnAnadir = document.getElementById('btn-anadir');
-btnAnadir.append(icono('mas'));
-btnAnadir.addEventListener('click', formGasto);
 
 iniciarSync();
 if (retornoLogin) toast(retornoLogin.error || 'Sesión iniciada');

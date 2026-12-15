@@ -23,15 +23,14 @@
 </head>
 <body>
   <header class="app-header">
-    <h1 class="app-titulo">Finanzas</h1>
-    <p id="titulo" class="sr-only">Finanzas</p>
-    <nav id="nav" class="pestanas" aria-label="Apartados"></nav>
+    <div class="app-header-fila">
+      <span class="app-header-lado" aria-hidden="true"></span>
+      <h1 id="titulo" class="app-titulo">Finanzas</h1>
+      <button id="btn-ajustes" class="cab-btn" type="button" aria-label="Ajustes"></button>
+    </div>
   </header>
   <main id="vista" class="app-main"></main>
-  <div class="fab" role="group" aria-label="Acciones">
-    <button id="btn-ajustes" class="fab-btn" type="button" aria-label="Ajustes"></button>
-    <button id="btn-anadir" class="fab-btn" type="button" aria-label="Añadir gasto"></button>
-  </div>
+  <nav id="barra" class="barra" aria-label="Apartados"></nav>
   <div id="modal-root"></div>
   <div id="toast-root" aria-live="polite"></div>
 </body>

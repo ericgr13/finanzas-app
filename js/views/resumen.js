@@ -6,7 +6,7 @@ import { mesSeleccionado, selectorMes } from '../mes.js';
 
 export default {
   id: 'resumen',
-  titulo: 'Resumen',
+  titulo: 'Inicio',
   render(el) {
     const s = store.get();
     const ym = mesSeleccionado();

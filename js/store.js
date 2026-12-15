@@ -24,7 +24,7 @@ const cuentaING = () => ({ id: CUENTA_ING, nombre: 'ING', emoji: '🏦', tipo: '
  *   gastos:     [{ id, fecha: 'AAAA-MM-DD', importe, categoriaId, cuentaId, nota, ing, redondeo }],
  *   ingresos:   [{ id, fecha: 'AAAA-MM-DD', importe, cuentaId, nota }]   (dinero que entra en una cuenta)
  *   objetivos:  [{ id, nombre, objetivo, limite: 'AAAA-MM', categoriaId, inicial, desde: 'AAAA-MM' }],
- *   ajustes:    { redondeoING, multiplicadorING }
+ *   ajustes:    { redondeoING, multiplicadorING, diaCobro (1-31: día en que se cobra la nómina) }
  * }
  * Un mes sin datos propios usa los del último mes anterior que tenga.
  */
@@ -36,7 +36,7 @@ const vacio = () => ({
   gastos: [],
   ingresos: [],
   objetivos: [],
-  ajustes: { redondeoING: false, multiplicadorING: 1 },
+  ajustes: { redondeoING: false, multiplicadorING: 1, diaCobro: 4 },
 });
 
 const MES = /^\d{4}-\d{2}$/;
@@ -149,6 +149,7 @@ function normalizar(d) {
     ajustes: {
       redondeoING: !!d.ajustes?.redondeoING,
       multiplicadorING: Number.isFinite(mult) && mult > 0 ? mult : 1,
+      diaCobro: Number.isInteger(+d.ajustes?.diaCobro) && +d.ajustes.diaCobro >= 1 && +d.ajustes.diaCobro <= 31 ? +d.ajustes.diaCobro : 4,
     },
   };
 }

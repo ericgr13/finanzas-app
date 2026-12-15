@@ -1,4 +1,4 @@
-const CACHE = 'finanzas-v18';
+const CACHE = 'finanzas-v19';
 const ASSETS = [
   './',
   'index.html',
@@ -12,6 +12,7 @@ const ASSETS = [
   'js/app.js',
   'js/tema-inicial.js',
   'js/router.js',
+  'js/nav.js',
   'js/store.js',
   'js/calculos.js',
   'js/mes.js',

@@ -10,12 +10,25 @@ const TRAZOS = {
   nube: '<path d="M7 18.5a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 10a4.25 4.25 0 0 1-.5 8.5z"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   flecha: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  inicio: '<path d="M4 10.2 12 4l8 6.2V19a1.5 1.5 0 0 1-1.5 1.5H15V15a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5.5H5.5A1.5 1.5 0 0 1 4 19z"/>',
+  movimientos: '<rect x="4" y="3.5" width="16" height="17" rx="3"/><path d="M8 8.5h8M8 12h8M8 15.5h5"/>',
+  plan: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  transferencia: '<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>',
 };
 
-/** Devuelve un <svg> con el icono pedido. */
-export function icono(nombre, clase = 'ico') {
+/* Versión rellena (botón activo de la barra). Los huecos son recortes reales (evenodd), no pintura. */
+const RELLENOS = {
+  inicio: '<path fill="currentColor" d="M4 10.2 12 4l8 6.2V19a1.5 1.5 0 0 1-1.5 1.5H15V15a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5.5H5.5A1.5 1.5 0 0 1 4 19z"/>',
+  movimientos: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M7 2.6h10a3.9 3.9 0 0 1 3.9 3.9v11a3.9 3.9 0 0 1-3.9 3.9H7a3.9 3.9 0 0 1-3.9-3.9v-11A3.9 3.9 0 0 1 7 2.6zM8 7.6h8v1.8H8zM8 11.1h8v1.8H8zM8 14.6h5v1.8H8z"/>',
+  cartera: '<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M6 7.1h12a3.4 3.4 0 0 1 3.4 3.4V17a3.4 3.4 0 0 1-3.4 3.4H6A3.4 3.4 0 0 1 2.6 17v-6.5A3.4 3.4 0 0 1 6 7.1zM15.6 12.85h2.3v1.8h-2.3z"/>',
+  plan: '<path d="M8 3v3M16 3v3"/><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M6.5 4.1h11a3.9 3.9 0 0 1 3.9 3.9v9.6a3.9 3.9 0 0 1-3.9 3.9h-11a3.9 3.9 0 0 1-3.9-3.9V8a3.9 3.9 0 0 1 3.9-3.9zM4.6 9.1h14.8v1.8H4.6z"/>',
+};
+
+/** Devuelve un <svg> con el icono pedido (relleno: versión rellena si existe). */
+export function icono(nombre, clase = 'ico', { relleno = false } = {}) {
+  const trazos = (relleno && RELLENOS[nombre]) || TRAZOS[nombre] || '';
   const t = document.createElement('template');
-  t.innerHTML = `<svg class="${clase}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TRAZOS[nombre] ?? ''}</svg>`;
+  t.innerHTML = `<svg class="${clase}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${trazos}</svg>`;
   return t.content.firstChild;
 }
 

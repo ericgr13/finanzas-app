@@ -113,7 +113,7 @@ async function borrarIngreso(m) {
 }
 
 /** Apuntar dinero que entra en una cuenta. */
-function formIngreso(cuentaId) {
+export function formIngreso(cuentaId) {
   const s = store.get();
   const inicial = s.cuentas.some((c) => c.id === cuentaId) ? cuentaId
     : s.cuentas.some((c) => c.id === CUENTA_ING) ? CUENTA_ING : s.cuentas[0].id;

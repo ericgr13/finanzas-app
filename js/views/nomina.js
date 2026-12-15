@@ -13,6 +13,8 @@ const EMOJIS = ['🏠', '🔑', '🛒', '🍽️', '☕', '🍔', '🚗', '⛽',
 export default {
   id: 'nomina',
   titulo: 'Nómina',
+  grupo: 'plan',
+  grupoTitulo: 'Plan',
   render(el) {
     const s = store.get();
     const ym = mesSeleccionado();

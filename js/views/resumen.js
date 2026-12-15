@@ -1,7 +1,7 @@
 import { store } from '../store.js';
 import { euros, pctDe, mesLabel, mesActual } from '../format.js';
 import { h, anadir, dinero, chip } from '../ui.js';
-import { categoriasDeTipo, totalPorTipo, redondeoDelMes, repartoMes, importeCat, gastosDelMes, gastadoPorCategoria, gastadoMes, totalFijos, ahorroDelMes } from '../calculos.js';
+import { categoriasDeTipo, totalPorTipo, redondeoDelMes, repartoMes, importeCat, gastosDelMes, gastadoPorCategoria, gastadoMes, totalFijos, ahorroDelMes, dineroLibre, provisionMes } from '../calculos.js';
 import { mesSeleccionado, selectorMes } from '../mes.js';
 
 export default {
@@ -29,6 +29,7 @@ export default {
         h('div', { class: 'hero-cifra' }, dinero(rep.nomina, 'grande'), h('span', { class: 'hero-nota' }, 'de nómina')),
         reparto(s, rep)),
 
+      tarjetaMes(s, ym),
       tarjetaAhorro(s, ym, totalAhorro),
 
       h('div', { class: 'seccion-titulo' }, h('h2', null, `Año ${ym.slice(0, 4)}`)),
@@ -67,6 +68,26 @@ export default {
     );
   },
 };
+
+/** Libre para gastar y provisión de los fijos del mes siguiente. */
+function tarjetaMes(s, ym) {
+  const dl = dineroLibre(s, ym);
+  const pr = provisionMes(s, ym);
+  const mesSig = mesLabel(pr.mesSiguiente).split(' ')[0].toLowerCase();
+  const importe = (cents) => (cents < 0
+    ? h('span', { class: 'negativo' }, h('span', { 'aria-hidden': 'true' }, '−'), dinero(-cents, 'medio'))
+    : dinero(cents, 'medio'));
+  return h('section', { class: 'card mes-resumen' },
+    h('a', { class: 'mes-resumen-fila', href: '#gastos' },
+      h('span', null, h('span', { class: 'mini-label' }, '💸 Libre para gastar'),
+        h('small', { class: 'muted' }, `Nómina − fijos de ${mesSig} − ahorro − variables`)),
+      importe(dl.libre)),
+    h('a', { class: 'mes-resumen-fila', href: '#fijos' },
+      h('span', null, h('span', { class: 'mini-label' }, `🧾 Provisión fijos de ${mesSig}`),
+        h('small', { class: pr.falta > 0 ? 'mal' : 'bien' },
+          pr.necesaria === 0 ? 'Sin fijos apuntados' : pr.falta > 0 ? `Faltan ${euros(pr.falta)} por apartar` : '✓ Cubiertos')),
+      h('span', { class: 'num mes-resumen-dato' }, `${euros(pr.apartado)} / ${euros(pr.necesaria)}`)));
+}
 
 /**
  * Ahorro real del mes (transferencias de tipo Ahorro y Objetivo, menos retiradas)

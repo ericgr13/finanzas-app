@@ -5,7 +5,7 @@ import { mesActual } from './format.js';
 export const COLORES_CATEGORIA = ['#ef4444', '#f97316', '#f59e0b', '#eab308', '#84cc16', '#22c55e', '#14b8a6', '#0ea5e9', '#3b82f6', '#6366f1', '#a855f7', '#ec4899'];
 
 const CLAVE = 'finanzas-app';
-export const VERSION = 3;
+export const VERSION = 4;
 
 /** Tipos de cuenta. */
 export const TIPOS_CUENTA = { diario: 'Gasto diario', recibos: 'Recibos', ahorro: 'Ahorro', objetivo: 'Objetivo' };
@@ -19,11 +19,13 @@ const cuentaING = () => ({ id: CUENTA_ING, nombre: 'ING', emoji: '🏦', tipo: '
  * {
  *   version,
  *   categorias: [{ id, nombre, tipo: 'gasto' | 'ahorro', emoji, color: '#rrggbb' }],
- *   meses:      { 'AAAA-MM': { nomina, importes: { categoriaId: céntimos }, fijos: [{ id, nombre, importe, categoriaId }] } },
+ *   meses:      { 'AAAA-MM': { nomina, importes: { categoriaId: céntimos }, fijos: [{ id, nombre, importe, categoriaId, dia, cuentaId }] } },
+ *               (fijos: dia = día del cargo 1-31 o null; cuentaId = cuenta de la que se paga, o null = la cuenta de recibos)
  *   cuentas:    [{ id, nombre, emoji, tipo: 'diario' | 'recibos' | 'ahorro' | 'objetivo', inicial (puede ser negativo) }],
  *   gastos:     [{ id, fecha: 'AAAA-MM-DD', importe, categoriaId, cuentaId, nota, ing, redondeo }],
  *   ingresos:   [{ id, fecha: 'AAAA-MM-DD', importe, cuentaId, nota }]   (dinero que entra en una cuenta)
  *   transferencias: [{ id, fecha: 'AAAA-MM-DD', importe, origenId, destinoId, concepto }]   (el tipo se calcula)
+ *   pagosFijos: [{ id, fijoId, nombre, mes: 'AAAA-MM', fecha: 'AAAA-MM-DD', importe, cuentaId }]   (fijo marcado como pagado: resta de esa cuenta)
  *   objetivos:  [{ id, nombre, objetivo, limite: 'AAAA-MM', categoriaId, inicial, desde: 'AAAA-MM' }],
  *   ajustes:    { redondeoING, multiplicadorING, diaCobro (1-31: día en que se cobra la nómina) }
  * }
@@ -37,6 +39,7 @@ const vacio = () => ({
   gastos: [],
   ingresos: [],
   transferencias: [],
+  pagosFijos: [],
   objetivos: [],
   ajustes: { redondeoING: false, multiplicadorING: 1, diaCobro: 4 },
 });
@@ -59,7 +62,7 @@ function migrarV1(d) {
   return { ...d, version: 2, meses };
 }
 
-function normalizarMeses(meses) {
+function normalizarMeses(meses, ids) {
   const out = {};
   for (const [ym, m] of Object.entries(meses && typeof meses === 'object' ? meses : {})) {
     if (!/^\d{4}-\d{2}$/.test(ym) || !m || typeof m !== 'object') continue;
@@ -72,6 +75,8 @@ function normalizarMeses(meses) {
         nombre: f.nombre.trim(),
         importe: centimos(f.importe),
         categoriaId: f.categoriaId != null ? String(f.categoriaId) : null,
+        dia: Number.isInteger(+f.dia) && +f.dia >= 1 && +f.dia <= 31 && f.dia !== null && f.dia !== '' ? +f.dia : null,
+        cuentaId: ids.has(String(f.cuentaId)) ? String(f.cuentaId) : null,
       }));
     out[ym] = { nomina: centimos(m.nomina), importes, fijos };
   }
@@ -114,7 +119,7 @@ function normalizar(d) {
         emoji: typeof c.emoji === 'string' && c.emoji.trim() && c.emoji.length <= 16 ? c.emoji.trim() : (c.tipo === 'ahorro' ? '🐷' : '💸'),
         color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color.toLowerCase() : COLORES_CATEGORIA[i % COLORES_CATEGORIA.length],
       })),
-    meses: normalizarMeses(d.meses),
+    meses: normalizarMeses(d.meses, ids),
     cuentas,
     gastos: d.gastos
       .filter((g) => g && g.id != null && /^\d{4}-\d{2}-\d{2}$/.test(g.fecha))
@@ -149,6 +154,19 @@ function normalizar(d) {
         concepto: texto(t.concepto).trim(),
       }))
       .filter((t) => t.origenId !== t.destinoId),
+    // Fijos marcados como pagados (datos antiguos: lista vacía). Uno por fijo y mes.
+    pagosFijos: (Array.isArray(d.pagosFijos) ? d.pagosFijos : [])
+      .filter((p) => p && p.id != null && p.fijoId != null && MES.test(p.mes) && /^\d{4}-\d{2}-\d{2}$/.test(p.fecha))
+      .map((p) => ({
+        id: String(p.id),
+        fijoId: String(p.fijoId),
+        nombre: texto(p.nombre).trim(),
+        mes: p.mes,
+        fecha: p.fecha,
+        importe: centimos(p.importe),
+        cuentaId: ids.has(String(p.cuentaId)) ? String(p.cuentaId) : porDefecto,
+      }))
+      .filter((p, i, lista) => lista.findIndex((x) => x.fijoId === p.fijoId && x.mes === p.mes) === i),
     objetivos: (Array.isArray(d.objetivos) ? d.objetivos : [])
       .filter((o) => o && o.id != null && typeof o.nombre === 'string' && MES.test(o.limite))
       .map((o) => ({
@@ -219,7 +237,7 @@ export const store = {
     guardar();
     avisar();
   },
-  tieneDatos: () => estado.categorias.length > 0 || estado.gastos.length > 0 || estado.ingresos.length > 0 || estado.transferencias.length > 0 || estado.objetivos.length > 0 || Object.keys(estado.meses).length > 0,
+  tieneDatos: () => estado.categorias.length > 0 || estado.gastos.length > 0 || estado.ingresos.length > 0 || estado.transferencias.length > 0 || estado.pagosFijos.length > 0 || estado.objetivos.length > 0 || Object.keys(estado.meses).length > 0,
   /** Avisa de cambios hechos en este dispositivo (no de los que llegan de la nube). */
   alCambiarLocal(fn) {
     cambiosLocales.add(fn);

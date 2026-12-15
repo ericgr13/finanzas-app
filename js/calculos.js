@@ -67,7 +67,71 @@ export const saldoCuenta = (s, cuentaId, sinTransferencia = null) =>
   + sumar(s.ingresos.filter((g) => g.cuentaId === cuentaId), (g) => g.importe)
   - sumar(s.gastos.filter((g) => g.cuentaId === cuentaId), (g) => g.importe)
   + sumar(s.transferencias.filter((t) => t.destinoId === cuentaId && t.id !== sinTransferencia), (t) => t.importe)
-  - sumar(s.transferencias.filter((t) => t.origenId === cuentaId && t.id !== sinTransferencia), (t) => t.importe);
+  - sumar(s.transferencias.filter((t) => t.origenId === cuentaId && t.id !== sinTransferencia), (t) => t.importe)
+  - sumar(s.pagosFijos.filter((p) => p.cuentaId === cuentaId), (p) => p.importe);
+
+/* ---------- Fijos: provisión a un mes vista y pagos ---------- */
+
+/** Cuenta donde se aparta el dinero de los fijos: la primera de tipo Recibos (si no hay, ING o la primera). */
+export const cuentaRecibos = (s) =>
+  s.cuentas.find((c) => c.tipo === 'recibos') ?? s.cuentas.find((c) => c.id === 'ing') ?? s.cuentas[0];
+
+/** Cuenta de la que se paga un fijo: la suya si la tiene, si no la de recibos. */
+export const cuentaDeFijo = (s, f) => s.cuentas.find((c) => c.id === f.cuentaId) ?? cuentaRecibos(s);
+
+/** Pago guardado de un fijo en un mes (o undefined si está pendiente). */
+export const pagoDeFijo = (s, fijoId, ym) => s.pagosFijos.find((p) => p.fijoId === fijoId && p.mes === ym);
+
+/** Fijos del mes con su estado: [{ fijo, cuenta, pago }], ordenados por día (los sin día al final). */
+export function fijosDelMes(s, ym) {
+  return repartoMes(s, ym).fijos
+    .map((f) => ({ fijo: f, cuenta: cuentaDeFijo(s, f), pago: pagoDeFijo(s, f.id, ym) }))
+    .sort((a, b) => (a.fijo.dia ?? 99) - (b.fijo.dia ?? 99));
+}
+
+/**
+ * Provisión a un mes vista: con la nómina del mes `ym` se aparta en la cuenta de recibos
+ * lo que costarán los fijos del mes siguiente.
+ * apartado = transferencias de tipo "Provisión de recibos" hechas en `ym`.
+ */
+export function provisionMes(s, ym) {
+  const mesSiguiente = sumarMes(ym, 1);
+  const necesaria = totalFijos(repartoMes(s, mesSiguiente));
+  const porId = new Map(s.cuentas.map((c) => [c.id, c]));
+  const apartado = sumar(
+    transferenciasDelMes(s, ym).filter((t) => tipoTransferencia(porId.get(t.origenId), porId.get(t.destinoId)) === 'recibos'),
+    (t) => t.importe);
+  return { mesSiguiente, necesaria, apartado, falta: Math.max(0, necesaria - apartado) };
+}
+
+/** Fijos del mes `ym` que aún no se han pagado y si la cuenta de recibos los cubre. */
+export function coberturaFijos(s, ym) {
+  const pendientes = fijosDelMes(s, ym).filter((x) => !x.pago);
+  const recibos = cuentaRecibos(s);
+  const pendienteEnRecibos = sumar(pendientes.filter((x) => x.cuenta?.id === recibos?.id), (x) => x.fijo.importe);
+  const saldo = recibos ? saldoCuenta(s, recibos.id) : 0;
+  return {
+    pendientes,
+    totalPendiente: sumar(pendientes, (x) => x.fijo.importe),
+    recibos,
+    saldo,
+    // Lo que sobra (o falta, si es negativo) en la cuenta de recibos tras pagar lo pendiente.
+    margen: saldo - pendienteEnRecibos,
+  };
+}
+
+/**
+ * Dinero libre para gastar en el mes (según el plan):
+ * nómina − fijos (provisión de los del mes siguiente) − ahorro previsto − gastos variables ya hechos.
+ */
+export function dineroLibre(s, ym) {
+  const rep = repartoMes(s, ym);
+  const fijos = provisionMes(s, ym).necesaria;
+  const ahorro = totalPorTipo(s, rep, 'ahorro');
+  const variables = sumar(gastosDelMes(s, ym), (g) => g.importe);
+  const disponible = rep.nomina - fijos - ahorro;
+  return { nomina: rep.nomina, fijos, ahorro, variables, disponible, libre: disponible - variables };
+}
 
 /*
  * Tipo de una transferencia: se calcula con los tipos de las cuentas, no se guarda.

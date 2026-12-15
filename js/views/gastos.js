@@ -5,7 +5,7 @@ import { icono, anillo } from '../iconos.js';
 import { mesSeleccionado, selectorMes, irAMes } from '../mes.js';
 import { refrescar } from '../router.js';
 import { filaTransferencia, formTransferencia } from './transferencias.js';
-import { calcularRedondeo, categoriasDeTipo, gastosDelMes, gastadoPorCategoria, redondeoDelMes, mesDe, sumar, repartoMes, importeCat, totalPorTipo, totalFijos, gastadoMes, gastadoHastaDia } from '../calculos.js';
+import { calcularRedondeo, categoriasDeTipo, gastosDelMes, gastadoPorCategoria, redondeoDelMes, mesDe, sumar, repartoMes, importeCat, totalPorTipo, totalFijos, gastadoMes, gastadoHastaDia, dineroLibre } from '../calculos.js';
 
 // Filtro de la lista de movimientos (se mantiene al cambiar de mes o de apartado).
 const FILTROS = { todos: 'Todos', gastos: 'Gastos', ingresos: 'Ingresos', transferencias: 'Transferencias' };
@@ -30,15 +30,12 @@ export default {
     const porId = new Map(s.categorias.map((c) => [c.id, c]));
     const cuentas = s.cuentas.length > 1 ? new Map(s.cuentas.map((c) => [c.id, c])) : null;
     const redondeo = redondeoDelMes(s, mes);
-    const presupuesto = totalPorTipo(s, rep, 'gasto');
-    const fijos = totalFijos(rep);
-    const variables = sumar(delMes, (g) => g.importe);
     const comparar = comparacion(s, mes);
 
     anadir(el,
       selectorMes(),
 
-      cabecera(mes, presupuesto, fijos, variables, delMes),
+      cabecera(s, mes, delMes),
 
       (s.ajustes.redondeoING || redondeo > 0) &&
         h('section', { class: 'card redondeo-banner' },
@@ -62,18 +59,25 @@ export default {
   },
 };
 
-/** Lo que queda del presupuesto y el ritmo de gasto del mes. */
-function cabecera(mes, presupuesto, fijos, variables, gastos) {
-  const queda = presupuesto - fijos - variables;
-  return h('section', { class: `card hero centrado${queda < 0 ? ' estado-error' : ''}` },
+/**
+ * Dinero libre para gastar: nómina − fijos (provisión del mes siguiente) − ahorro previsto − variables.
+ * Debajo, el ritmo de gasto frente a lo disponible.
+ */
+function cabecera(s, mes, gastos) {
+  const dl = dineroLibre(s, mes);
+  const mesSig = mesLabel(sumarMes(mes, 1)).split(' ')[0].toLowerCase();
+  return h('section', { class: `card hero centrado${dl.libre < 0 ? ' estado-error' : ''}` },
+    h('span', { class: 'mini-label' }, 'Libre para gastar'),
     h('div', { class: 'hero-cifra' },
-      dinero(Math.abs(queda), 'grande'),
-      h('span', { class: 'hero-nota' }, queda < 0 ? 'de más' : 'restantes')),
-    h('div', { class: 'hero-sub' }, `de ${euros(presupuesto)} presupuestados`),
-    h('div', { class: 'metricas' },
-      h('div', { class: 'metrica' }, h('span', null, 'Fijos'), dinero(fijos)),
-      h('div', { class: 'metrica' }, h('span', null, 'Variables'), dinero(variables))),
-    ritmo(mes, Math.max(0, presupuesto - fijos), gastos));
+      dinero(Math.abs(dl.libre), 'grande'),
+      h('span', { class: 'hero-nota' }, dl.libre < 0 ? 'de más' : 'te quedan')),
+    h('div', { class: 'hero-sub' }, `de ${euros(dl.disponible)} disponibles este mes`),
+    h('div', { class: 'metricas metricas-4' },
+      h('div', { class: 'metrica' }, h('span', null, 'Nómina'), dinero(dl.nomina)),
+      h('div', { class: 'metrica' }, h('span', null, `Fijos ${mesSig}`), dinero(dl.fijos)),
+      h('div', { class: 'metrica' }, h('span', null, 'Ahorro'), dinero(dl.ahorro)),
+      h('div', { class: 'metrica' }, h('span', null, 'Variables'), dinero(dl.variables))),
+    ritmo(mes, Math.max(0, dl.disponible), gastos));
 }
 
 /**
@@ -231,6 +235,8 @@ function listaMovimientos(s, mes, gastos, porId, cuentas) {
   const recientes = (lista) => lista.filter((x) => mesDe(x.fecha) === mes).reverse();
   const items = [
     ...(ver('gastos') ? gastos.map((g) => ({ fecha: g.fecha, fila: () => filaGasto(g, porId.get(g.categoriaId), cuentas?.get(g.cuentaId)) })) : []),
+    // Fijos marcados como pagados este mes (cuentan como gasto de su cuenta).
+    ...(ver('gastos') ? recientes(s.pagosFijos).map((p) => ({ fecha: p.fecha, fila: () => filaPagoFijo(p, porCuenta.get(p.cuentaId)) })) : []),
     ...(ver('ingresos') ? recientes(s.ingresos).map((i) => ({ fecha: i.fecha, fila: () => filaIngreso(i, porCuenta.get(i.cuentaId)) })) : []),
     ...(ver('transferencias') ? recientes(s.transferencias).map((t) => ({ fecha: t.fecha, fila: () => filaTransferencia(t, porCuenta) })) : []),
   ].sort((a, b) => b.fecha.localeCompare(a.fecha));
@@ -267,6 +273,23 @@ function filaIngreso(i, cuenta) {
         h('span', { class: 'row-sub' }, `Ingreso · ${nombreCuenta(cuenta)}`)),
       h('span', { class: 'row-end positivo' }, h('span', { class: 'num' }, `+${euros(i.importe)}`))),
     h('button', { class: 'icon-btn danger', type: 'button', 'aria-label': 'Borrar ingreso', onclick: () => borrarIngreso(i) }, icono('papelera')));
+}
+
+/** Fijo pagado: se quita desmarcándolo (vuelve a quedar pendiente en Plan → Fijos). */
+export function filaPagoFijo(p, cuenta, conFecha = false) {
+  return h('li', { class: 'row' },
+    h('a', { class: 'row-main', href: '#fijos', 'aria-label': `${p.nombre || 'Gasto fijo'}: ver en Fijos` },
+      h('span', { class: 'row-info' },
+        h('span', { class: 'row-title' }, h('span', { 'aria-hidden': 'true' }, '🧾'), ' ', p.nombre || 'Gasto fijo'),
+        h('span', { class: 'row-sub' }, `${conFecha ? `${etiquetaDia(p.fecha)} · ` : ''}Fijo pagado · ${nombreCuenta(cuenta)}`)),
+      h('span', { class: 'row-end' }, h('span', { class: 'num' }, `−${euros(p.importe)}`))),
+    h('button', { class: 'icon-btn danger', type: 'button', 'aria-label': 'Desmarcar como pagado', onclick: () => desmarcarPago(p) }, icono('papelera')));
+}
+
+async function desmarcarPago(p) {
+  if (!(await confirmar(`¿Desmarcar "${p.nombre || 'este fijo'}" como pagado? Volverá a quedar pendiente y se devuelven ${euros(p.importe)} al saldo.`, { ok: 'Desmarcar' }))) return;
+  store.update((s) => { s.pagosFijos = s.pagosFijos.filter((x) => x.id !== p.id); });
+  toast('Desmarcado');
 }
 
 async function borrarIngreso(i) {

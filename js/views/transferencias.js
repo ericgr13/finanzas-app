@@ -63,9 +63,10 @@ function sugerencias(s, destino, fecha) {
 
 /**
  * Formulario de transferencia.
- * { transferencia } para editar una; { origenId } para proponer la cuenta de origen.
+ * { transferencia } para editar una. Para una nueva se pueden proponer
+ * origenId, destinoId, importe (céntimos) y concepto (p. ej. la provisión de los fijos).
  */
-export function formTransferencia({ transferencia = null, origenId = null } = {}) {
+export function formTransferencia({ transferencia = null, origenId = null, destinoId = null, importe: importePropuesto = null, concepto: conceptoPropuesto = '' } = {}) {
   const s = store.get();
   if (s.cuentas.length < 2) return toast('Crea al menos dos cuentas en Cuentas para hacer transferencias');
   const porCuenta = new Map(s.cuentas.map((c) => [c.id, c]));
@@ -78,8 +79,8 @@ export function formTransferencia({ transferencia = null, origenId = null } = {}
     const opciones = (lista, elegida) => lista.map((c) => h('option', { value: c.id, selected: c.id === elegida }, nombreCuenta(c)));
     const origen = h('select', null, opciones(s.cuentas, origenInicial));
     const destino = h('select');
-    const importe = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0,00', value: transferencia ? centsToInput(transferencia.importe) : '' });
-    const concepto = h('input', { type: 'text', maxlength: 60, autocomplete: 'off', placeholder: 'Opcional', value: transferencia?.concepto ?? '' });
+    const importe = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0,00', value: transferencia ? centsToInput(transferencia.importe) : importePropuesto > 0 ? centsToInput(importePropuesto) : '' });
+    const concepto = h('input', { type: 'text', maxlength: 60, autocomplete: 'off', placeholder: 'Opcional', value: transferencia?.concepto ?? conceptoPropuesto });
     const tipo = h('div', { class: 'transfer-tipo', 'aria-live': 'polite' });
     const chips = h('div', { class: 'sugerencias' });
     const aviso = h('p', { class: 'aviso-form', 'aria-live': 'polite', hidden: true });
@@ -114,7 +115,7 @@ export function formTransferencia({ transferencia = null, origenId = null } = {}
     origen.addEventListener('change', () => { rellenarDestino(destino.value); actualizar(); });
     destino.addEventListener('change', actualizar);
     importe.addEventListener('input', actualizar);
-    rellenarDestino(transferencia?.destinoId);
+    rellenarDestino(transferencia?.destinoId ?? destinoId);
     actualizar();
 
     const dias = selectorDia(fecha, (iso) => { fecha = iso; actualizar(); });

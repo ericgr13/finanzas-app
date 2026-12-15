@@ -3,7 +3,7 @@ import { euros, parseEuros, centsToInput, hoyISO, etiquetaDia } from '../format.
 import { h, anadir, abrirModal, confirmar, toast, campo, inputEuro, dinero } from '../ui.js';
 import { icono } from '../iconos.js';
 import { sumar, saldoCuenta } from '../calculos.js';
-import { formGasto, selectorDia } from './gastos.js';
+import { formGasto, selectorDia, filaPagoFijo } from './gastos.js';
 import { formTransferencia, filaTransferencia } from './transferencias.js';
 
 const EMOJIS = ['🏦', '💳', '💶', '💰', '🐷', '📈', '🧾', '🏠', '🎯', '✈️', '🚗', '🛡️'];
@@ -74,6 +74,7 @@ function fichaCuenta(id) {
       ...s.ingresos.filter((m) => m.cuentaId === id).map((m) => ({ fecha: m.fecha, fila: () => filaMovimiento({ ...m, ingreso: true }) })),
       ...s.gastos.filter((m) => m.cuentaId === id).map((m) => ({ fecha: m.fecha, fila: () => filaMovimiento({ ...m, ingreso: false }, porCat.get(m.categoriaId)) })),
       ...s.transferencias.filter((t) => t.origenId === id || t.destinoId === id).map((t) => ({ fecha: t.fecha, fila: () => filaTransferencia(t, porCuenta, id) })),
+      ...s.pagosFijos.filter((p) => p.cuentaId === id).map((p) => ({ fecha: p.fecha, fila: () => filaPagoFijo(p, c, true) })),
     ].sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 30);
 
     const abrir = (fn) => () => { cerrarFicha(); fn(); };
@@ -246,7 +247,7 @@ async function borrarCuenta(c) {
   const toca = (t) => t.origenId === c.id || t.destinoId === c.id;
   // Transferencias entre esta cuenta y la que recibe sus movimientos: quedarían de una cuenta a sí misma.
   const sobran = s.transferencias.filter((t) => toca(t) && (t.origenId === destino.id || t.destinoId === destino.id)).length;
-  const usados = [...s.gastos, ...s.ingresos].filter((g) => g.cuentaId === c.id).length
+  const usados = [...s.gastos, ...s.ingresos, ...s.pagosFijos].filter((g) => g.cuentaId === c.id).length
     + s.transferencias.filter(toca).length - sobran;
   const msg = `¿Borrar la cuenta "${c.nombre}"?` +
     (usados ? ` Sus ${usados} movimiento(s) pasarán a ${destino.nombre}.` : '') +
@@ -254,7 +255,9 @@ async function borrarCuenta(c) {
   if (!(await confirmar(msg, { ok: 'Borrar', peligro: true }))) return false;
   store.update((st) => {
     st.cuentas = st.cuentas.filter((x) => x.id !== c.id);
-    [...st.gastos, ...st.ingresos].forEach((g) => { if (g.cuentaId === c.id) g.cuentaId = destino.id; });
+    [...st.gastos, ...st.ingresos, ...st.pagosFijos].forEach((g) => { if (g.cuentaId === c.id) g.cuentaId = destino.id; });
+    // Los fijos que se pagaban desde esta cuenta pasan a pagarse desde la cuenta de recibos.
+    Object.values(st.meses).forEach((m) => (m.fijos || []).forEach((f) => { if (f.cuentaId === c.id) f.cuentaId = null; }));
     st.transferencias.forEach((t) => {
       if (t.origenId === c.id) t.origenId = destino.id;
       if (t.destinoId === c.id) t.destinoId = destino.id;

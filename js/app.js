@@ -49,7 +49,28 @@ if ('serviceWorker' in navigator) {
       .catch((e) => console.warn('No se pudo quitar el modo sin conexión', e));
   } else {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW no registrado', e));
+      navigator.serviceWorker.register('sw.js')
+        .then((reg) => {
+          // La app anclada del iPhone no siempre se recarga al abrirla: se busca versión nueva cada vez que vuelve a verse.
+          document.addEventListener('visibilitychange', () => {
+            if (document.hidden) return;
+            reg.update().catch(() => {});
+            if (versionNuevaPendiente) recargarSiSePuede();
+          });
+        })
+        .catch((e) => console.warn('SW no registrado', e));
+    });
+
+    // Cuando llega una versión nueva, se recarga para verla. La primera instalación no cuenta.
+    // Si hay una ventana abierta (p. ej. a mitad de apuntar un gasto) se espera a la próxima vez que se abra la app.
+    const habiaVersion = !!navigator.serviceWorker.controller;
+    let versionNuevaPendiente = false;
+    const recargarSiSePuede = () => {
+      if (document.getElementById('modal-root').childElementCount) versionNuevaPendiente = true;
+      else location.reload();
+    };
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (habiaVersion) recargarSiSePuede();
     });
   }
 }

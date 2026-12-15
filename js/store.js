@@ -5,7 +5,14 @@ import { mesActual } from './format.js';
 export const COLORES_CATEGORIA = ['#ef4444', '#f97316', '#f59e0b', '#eab308', '#84cc16', '#22c55e', '#14b8a6', '#0ea5e9', '#3b82f6', '#6366f1', '#a855f7', '#ec4899'];
 
 const CLAVE = 'finanzas-app';
-export const VERSION = 2;
+export const VERSION = 3;
+
+/** Tipos de cuenta. */
+export const TIPOS_CUENTA = { diario: 'Gasto diario', recibos: 'Recibos', ahorro: 'Ahorro', objetivo: 'Objetivo' };
+
+/** Cuenta que se crea al empezar o al pasar datos antiguos: los gastos sin cuenta salen de aquí. */
+export const CUENTA_ING = 'ing';
+const cuentaING = () => ({ id: CUENTA_ING, nombre: 'ING', emoji: '🏦', tipo: 'diario', inicial: 0 });
 
 /*
  * Estructura (importes en céntimos):
@@ -13,7 +20,8 @@ export const VERSION = 2;
  *   version,
  *   categorias: [{ id, nombre, tipo: 'gasto' | 'ahorro', emoji, color: '#rrggbb' }],
  *   meses:      { 'AAAA-MM': { nomina, importes: { categoriaId: céntimos }, fijos: [{ id, nombre, importe, categoriaId }] } },
- *   gastos:     [{ id, fecha: 'AAAA-MM-DD', importe, categoriaId, nota, ing, redondeo }],
+ *   cuentas:    [{ id, nombre, emoji, tipo: 'diario' | 'recibos' | 'ahorro' | 'objetivo', inicial (puede ser negativo) }],
+ *   gastos:     [{ id, fecha: 'AAAA-MM-DD', importe, categoriaId, cuentaId, nota, ing, redondeo }],
  *   objetivos:  [{ id, nombre, objetivo, limite: 'AAAA-MM', categoriaId, inicial, desde: 'AAAA-MM' }],
  *   ajustes:    { redondeoING, multiplicadorING }
  * }
@@ -23,6 +31,7 @@ const vacio = () => ({
   version: VERSION,
   categorias: [],
   meses: {},
+  cuentas: [cuentaING()],
   gastos: [],
   objetivos: [],
   ajustes: { redondeoING: false, multiplicadorING: 1 },
@@ -31,6 +40,7 @@ const vacio = () => ({
 const MES = /^\d{4}-\d{2}$/;
 
 const centimos = (v) => (Number.isFinite(+v) ? Math.max(0, Math.round(+v)) : 0);
+const entero = (v) => (Number.isFinite(+v) ? Math.round(+v) : 0);
 const texto = (v) => (typeof v === 'string' ? v : '');
 
 /** v1 (nómina y reparto únicos) → v2 (por mes). Se guarda en el primer mes con gastos o en el actual. */
@@ -64,6 +74,20 @@ function normalizarMeses(meses) {
   return out;
 }
 
+/** Cuentas válidas; si no hay ninguna (datos antiguos) se crea ING. */
+function normalizarCuentas(lista) {
+  const cuentas = (Array.isArray(lista) ? lista : [])
+    .filter((c) => c && c.id != null && typeof c.nombre === 'string' && c.nombre.trim())
+    .map((c) => ({
+      id: String(c.id),
+      nombre: c.nombre.trim(),
+      emoji: typeof c.emoji === 'string' && c.emoji.trim() && c.emoji.length <= 16 ? c.emoji.trim() : '🏦',
+      tipo: Object.hasOwn(TIPOS_CUENTA, c.tipo) ? c.tipo : 'diario',
+      inicial: entero(c.inicial),
+    }));
+  return cuentas.length ? cuentas : [cuentaING()];
+}
+
 /** Valida y limpia datos de cualquier origen (localStorage o importación). */
 function normalizar(d) {
   if (!d || typeof d !== 'object' || !Array.isArray(d.categorias) || !Array.isArray(d.gastos)) {
@@ -71,6 +95,10 @@ function normalizar(d) {
   }
   if (!(d.version >= 2)) d = migrarV1(d);
   const mult = +d.ajustes?.multiplicadorING;
+  const cuentas = normalizarCuentas(d.cuentas);
+  const ids = new Set(cuentas.map((c) => c.id));
+  // Gastos sin cuenta (datos antiguos) o de una cuenta que ya no existe → ING (o la primera cuenta).
+  const porDefecto = ids.has(CUENTA_ING) ? CUENTA_ING : cuentas[0].id;
   return {
     version: VERSION,
     categorias: d.categorias
@@ -83,6 +111,7 @@ function normalizar(d) {
         color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color.toLowerCase() : COLORES_CATEGORIA[i % COLORES_CATEGORIA.length],
       })),
     meses: normalizarMeses(d.meses),
+    cuentas,
     gastos: d.gastos
       .filter((g) => g && g.id != null && /^\d{4}-\d{2}-\d{2}$/.test(g.fecha))
       .map((g) => ({
@@ -90,6 +119,7 @@ function normalizar(d) {
         fecha: g.fecha,
         importe: centimos(g.importe),
         categoriaId: g.categoriaId != null ? String(g.categoriaId) : null,
+        cuentaId: ids.has(String(g.cuentaId)) ? String(g.cuentaId) : porDefecto,
         nota: texto(g.nota),
         ing: !!g.ing,
         redondeo: centimos(g.redondeo),

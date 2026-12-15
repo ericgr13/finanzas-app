@@ -11,6 +11,7 @@ import fijos from './views/fijos.js';
 import gastos, { formGasto } from './views/gastos.js';
 import resumen from './views/resumen.js';
 import objetivos from './views/objetivos.js';
+import cuentas from './views/cuentas.js';
 
 iniciarTema();
 
@@ -18,7 +19,7 @@ iniciarTema();
 const retornoLogin = auth.leerRetorno();
 
 // Orden = orden de las pestañas
-[nomina, fijos, gastos, resumen, objetivos].forEach(registrarVista);
+[nomina, fijos, gastos, resumen, objetivos, cuentas].forEach(registrarVista);
 
 iniciarRouter({
   main: document.getElementById('vista'),

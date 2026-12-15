@@ -57,6 +57,10 @@ export function gastadoPorCategoria(gastos, fijos = []) {
 /** Total gastado en un mes: fijos + variables. */
 export const gastadoMes = (s, ym) => totalFijos(repartoMes(s, ym)) + sumar(gastosDelMes(s, ym), (g) => g.importe);
 
+/** Saldo actual de una cuenta: saldo inicial − gastos que salen de ella. */
+export const saldoCuenta = (s, cuentaId) =>
+  (s.cuentas.find((c) => c.id === cuentaId)?.inicial || 0) - sumar(s.gastos.filter((g) => g.cuentaId === cuentaId), (g) => g.importe);
+
 /** Meses de diferencia: '2026-12' → '2027-03' = 3 */
 export function mesesEntre(desde, hasta) {
   const [y1, m1] = desde.split('-').map(Number);

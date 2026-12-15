@@ -769,3 +769,8 @@ button.objetivo:active { opacity: 0.75; }
 }
 
 .btn-otro { color: var(--primary); border-color: color-mix(in srgb, var(--primary) 40%, transparent); }
+
+/* Cuentas */
+.segmented-2x2 { display: grid; grid-template-columns: 1fr 1fr; border-radius: 18px; }
+.row-end.negativo { flex-direction: row; align-items: baseline; color: var(--danger); }
+

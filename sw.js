@@ -1,4 +1,4 @@
-const CACHE = 'finanzas-v16';
+const CACHE = 'finanzas-v17';
 const ASSETS = [
   './',
   'index.html',
@@ -29,6 +29,7 @@ const ASSETS = [
   'js/views/resumen.js',
   'js/views/gastos.js',
   'js/views/objetivos.js',
+  'js/views/cuentas.js',
 ];
 
 self.addEventListener('install', (e) => {

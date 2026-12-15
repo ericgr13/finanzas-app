@@ -1,4 +1,4 @@
-import { store, uid } from '../store.js';
+import { store, uid, CUENTA_ING } from '../store.js';
 import { euros, eurosCorto, parseEuros, numero, hoyISO, isoDe, mesActual, sumarMes, inicialMes, mesLabel, mesCorto, etiquetaDia, fechaCorta } from '../format.js';
 import { h, anadir, abrirModal, confirmar, toast, campo, inputEuro, dinero, chip } from '../ui.js';
 import { icono, anillo } from '../iconos.js';
@@ -22,6 +22,7 @@ export default {
     const gastado = gastadoPorCategoria(delMes, rep.fijos);
     const categorias = categoriasDeTipo(s, 'gasto');
     const porId = new Map(s.categorias.map((c) => [c.id, c]));
+    const cuentas = s.cuentas.length > 1 ? new Map(s.cuentas.map((c) => [c.id, c])) : null;
     const redondeo = redondeoDelMes(s, mes);
     const presupuesto = totalPorTipo(s, rep, 'gasto');
     const fijos = totalFijos(rep);
@@ -52,7 +53,7 @@ export default {
         h('h2', null, 'Gastos variables'),
         h('button', { class: 'link', type: 'button', onclick: formGasto }, 'Añadir ›')),
       delMes.length
-        ? listaPorDias(delMes, porId)
+        ? listaPorDias(delMes, porId, cuentas)
         : h('button', { class: 'vacio-accion', type: 'button', onclick: formGasto },
           h('strong', null, 'Aún no hay gastos este mes'),
           h('span', null, 'Apunta aquí lo que vayas gastando: compra, comidas fuera, gasolina…')),
@@ -211,7 +212,7 @@ function porMes(s, ym) {
           h('span', { class: 'barra-mes-eje' }, inicialMes(d.m))))));
 }
 
-function listaPorDias(gastos, porId) {
+function listaPorDias(gastos, porId, cuentas) {
   const grupos = new Map();
   for (const g of gastos) {
     if (!grupos.has(g.fecha)) grupos.set(g.fecha, []);
@@ -220,16 +221,17 @@ function listaPorDias(gastos, porId) {
   return h('section', { class: 'card lista-dias' },
     [...grupos].map(([fecha, lista]) => [
       h('h3', { class: 'dia' }, etiquetaDia(fecha)),
-      h('ul', { class: 'list' }, lista.map((g) => filaGasto(g, porId.get(g.categoriaId)))),
+      h('ul', { class: 'list' }, lista.map((g) => filaGasto(g, porId.get(g.categoriaId), cuentas?.get(g.cuentaId)))),
     ]));
 }
 
-function filaGasto(g, cat) {
+function filaGasto(g, cat, cuenta) {
   return h('li', { class: 'row' },
     h('div', { class: 'row-main' },
       h('span', { class: 'row-info' },
         h('span', { class: 'row-title' }, g.nota || cat?.nombre || 'Gasto'),
-        chip(cat)),
+        chip(cat),
+        cuenta && h('span', { class: 'row-sub' }, cuenta.emoji + ' ' + cuenta.nombre)),
       h('span', { class: 'row-end' },
         dinero(g.importe),
         g.redondeo > 0 && h('span', { class: 'row-extra num' }, `+${euros(g.redondeo)} ING`))),
@@ -331,6 +333,10 @@ export function formGasto() {
     const seleccion = categorias.some((c) => c.id === ultimaCategoria) ? ultimaCategoria : categorias[0].id;
     const categoria = h('select', null,
       categorias.map((c) => h('option', { value: c.id, selected: c.id === seleccion }, `${c.emoji} ${c.nombre}`)));
+    // Por defecto sale de ING (si se borró, de la primera cuenta).
+    const cuentaInicial = s.cuentas.some((c) => c.id === CUENTA_ING) ? CUENTA_ING : s.cuentas[0]?.id;
+    const cuenta = h('select', null,
+      s.cuentas.map((c) => h('option', { value: c.id, selected: c.id === cuentaInicial }, c.emoji + ' ' + c.nombre)));
     const nota = h('input', { type: 'text', maxlength: 80, autocomplete: 'off', placeholder: 'Opcional' });
     const resumen = h('p', { class: 'anadidos', 'aria-live': 'polite', hidden: true });
     const btnCerrar = h('button', { class: 'btn', type: 'button', onclick: cerrar }, 'Cancelar');
@@ -370,6 +376,7 @@ export function formGasto() {
           fecha,
           importe: imp,
           categoriaId: categoria.value,
+          cuentaId: cuenta.value,
           nota: nota.value.trim(),
           ing: !!conING?.checked,
           redondeo: redondeoActual(),
@@ -401,6 +408,7 @@ export function formGasto() {
       h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Día'), dias),
       campo('Importe', inputEuro(importe, true), 'gasto-importe'),
       campo('Categoría', categoria, 'gasto-categoria'),
+      campo('Cuenta', cuenta, 'gasto-cuenta'),
       campo('Nota', nota, 'gasto-nota'),
       conING && h('label', { class: 'check' }, conING, 'Pagado con ING'),
       preview,

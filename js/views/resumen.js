@@ -84,9 +84,11 @@ function tarjetaMes(s, ym) {
       importe(dl.libre)),
     h('a', { class: 'mes-resumen-fila', href: '#fijos' },
       h('span', null, h('span', { class: 'mini-label' }, `🧾 Provisión fijos de ${mesSig}`),
-        h('small', { class: pr.falta > 0 ? 'mal' : 'bien' },
-          pr.necesaria === 0 ? 'Sin fijos apuntados' : pr.falta > 0 ? `Faltan ${euros(pr.falta)} por apartar` : '✓ Cubiertos')),
-      h('span', { class: 'num mes-resumen-dato' }, `${euros(pr.apartado)} / ${euros(pr.necesaria)}`)));
+        h('small', { class: !pr.recibos ? 'muted' : pr.falta > 0 ? 'mal' : 'bien' },
+          !pr.recibos ? 'Pon tu cuenta de recibos como tipo Recibos'
+            : pr.necesaria === 0 ? 'Sin fijos apuntados'
+              : pr.falta > 0 ? `Faltan ${euros(pr.falta)} en ${pr.recibos.nombre}` : `✓ Cubiertos en ${pr.recibos.nombre}`)),
+      pr.recibos && h('span', { class: 'num mes-resumen-dato' }, `${euros(Math.max(0, pr.cubierto))} / ${euros(pr.necesaria)}`)));
 }
 
 /**

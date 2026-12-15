@@ -2,7 +2,7 @@ import { store, uid } from '../store.js';
 import { euros, parseEuros, centsToInput, mesLabel, mesActual, hoyISO, fechaCorta } from '../format.js';
 import { h, anadir, abrirModal, confirmar, toast, campo, inputEuro, dinero, chip } from '../ui.js';
 import { icono } from '../iconos.js';
-import { repartoMes, mesEditable, totalFijos, sumar, fijosDelMes, provisionMes, coberturaFijos, cuentaRecibos, cuentaDeFijo } from '../calculos.js';
+import { repartoMes, mesEditable, totalFijos, sumar, fijosDelMes, provisionMes, cuentaRecibos, cuentaDeFijo } from '../calculos.js';
 import { mesSeleccionado, selectorMes } from '../mes.js';
 import { formTransferencia } from './transferencias.js';
 
@@ -33,7 +33,6 @@ export default {
         `Copiados de ${mesLabel(rep.heredadoDe)}. Revísalos: si cambias algo, se guarda solo para ${mesLabel(ym)}.`),
 
       tarjetaProvision(s, ym),
-      tarjetaCobertura(s, ym),
 
       h('div', { class: 'seccion-titulo' },
         h('h2', null, `Fijos de ${mesLabel(ym)}`),
@@ -54,51 +53,51 @@ export default {
   },
 };
 
-/** Lo apartado este mes para los fijos del mes siguiente. */
+/**
+ * Provisión a un mes vista con el saldo real de la cuenta de recibos:
+ * saldo a final de mes − fijos de este mes aún por pagar = cubierto para los del mes siguiente.
+ */
 function tarjetaProvision(s, ym) {
   const pr = provisionMes(s, ym);
-  const recibos = cuentaRecibos(s);
-  const hayCuenta = recibos?.tipo === 'recibos';
-  const mesSig = mesLabel(pr.mesSiguiente).split(' ')[0];
-  const p = pr.necesaria > 0 ? Math.min(1, pr.apartado / pr.necesaria) : 1;
+  const mes = mesLabel(ym).split(' ')[0].toLowerCase();
+  const mesSig = mesLabel(pr.mesSiguiente).split(' ')[0].toLowerCase();
+
+  if (!pr.recibos) {
+    return h('section', { class: 'card hero centrado' },
+      h('span', { class: 'mini-label' }, `Fijos de ${mesSig}`),
+      h('p', { class: 'hero-sub' }, 'En Cuentas, pon tu cuenta de los recibos (p. ej. Imagin) como tipo Recibos y aquí verás si tienes cubiertos los fijos del mes siguiente.'));
+  }
+
   const cubierto = pr.necesaria > 0 && pr.falta === 0;
+  const p = pr.necesaria > 0 ? Math.max(0, Math.min(1, pr.cubierto / pr.necesaria)) : 1;
+  const sobra = pr.cubierto - pr.necesaria;
+  const linea = (texto, cents, clase = '') => h('div', { class: `total-row ${clase}` }, h('span', null, texto), saldo(cents));
 
-  return h('section', { class: `card hero centrado${cubierto ? ' estado-ok' : ''}` },
-    h('span', { class: 'mini-label' }, `Provisión para los fijos de ${mesSig.toLowerCase()}`),
+  return h('section', { class: `card hero centrado${cubierto ? ' estado-ok' : pr.cubierto < 0 ? ' estado-error' : ''}` },
+    h('span', { class: 'mini-label' }, `Cubierto para los fijos de ${mesSig}`),
     h('div', { class: 'hero-cifra' },
-      dinero(pr.apartado, 'grande'),
+      saldo(pr.cubierto, 'grande'),
       h('span', { class: 'hero-nota' }, `de ${euros(pr.necesaria)}`)),
-    h('div', { class: 'progreso', role: 'img', 'aria-label': `Apartado ${euros(pr.apartado)} de ${euros(pr.necesaria)}` },
+    h('div', { class: 'progreso', role: 'img', 'aria-label': `Cubierto ${euros(Math.max(0, pr.cubierto))} de ${euros(pr.necesaria)}` },
       h('span', { style: `width:${(p * 100).toFixed(1)}%` })),
-    !hayCuenta
-      ? h('p', { class: 'hero-sub' }, 'Crea en Cuentas una cuenta de tipo Recibos para apartar ahí el dinero de los fijos.')
-      : pr.necesaria === 0
-        ? h('p', { class: 'hero-sub' }, `No hay fijos apuntados para ${mesSig.toLowerCase()}.`)
-        : cubierto
-          ? h('p', { class: 'hero-sub' }, `✓ Los fijos de ${mesSig.toLowerCase()} están cubiertos.`)
-          : h('button', {
-            class: 'btn btn-primary',
-            type: 'button',
-            onclick: () => formTransferencia({ destinoId: recibos.id, importe: pr.falta, concepto: `Recibos de ${mesSig.toLowerCase()}` }),
-          }, icono('transferencia'), `Apartar ${euros(pr.falta)} en ${recibos.nombre}`));
+    h('div', { class: 'provision-cuentas' },
+      linea(`${pr.recibos.emoji} Saldo en ${pr.recibos.nombre} a final de ${mes}`, pr.saldo),
+      linea(`− Fijos de ${mes} aún por pagar (${pr.pendientes.length})`, -pr.pendiente),
+      linea(`= Cubierto para ${mesSig}`, pr.cubierto, 'destacado'),
+      linea(`Fijos de ${mesSig} desde ${pr.recibos.nombre}`, pr.necesaria)),
+    pr.necesaria === 0
+      ? h('p', { class: 'hero-sub' }, `No hay fijos apuntados para ${mesSig}.`)
+      : cubierto
+        ? h('p', { class: 'hero-sub provision-ok' }, `✓ Los fijos de ${mesSig} están cubiertos${sobra > 0 ? ` y sobran ${euros(sobra)}` : ''}.`)
+        : h('button', {
+          class: 'btn btn-primary',
+          type: 'button',
+          onclick: () => formTransferencia({ destinoId: pr.recibos.id, importe: pr.falta, concepto: `Recibos de ${mesSig}` }),
+        }, icono('transferencia'), `Pasar ${euros(pr.falta)} a ${pr.recibos.nombre}`));
 }
-
-/** ¿Hay en la cuenta de recibos dinero para los fijos que faltan por pagar este mes? */
-function tarjetaCobertura(s, ym) {
-  const c = coberturaFijos(s, ym);
-  if (!c.pendientes.length || c.recibos?.tipo !== 'recibos') return null;
-  return h('section', { class: `card cobertura${c.margen < 0 ? ' mal' : ''}` },
-    h('div', { class: 'total-row' }, h('span', null, `Fijos pendientes de ${mesLabel(ym).split(' ')[0].toLowerCase()}`), dinero(c.totalPendiente)),
-    h('div', { class: 'total-row' }, h('span', null, `Saldo en ${c.recibos.emoji} ${c.recibos.nombre}`), saldo(c.saldo)),
-    h('p', { class: `cobertura-nota ${c.margen < 0 ? 'mal' : 'bien'}` },
-      c.margen < 0
-        ? `⚠️ Faltan ${euros(-c.margen)} en ${c.recibos.nombre} para pagar lo pendiente.`
-        : `✓ Hay dinero para pagar lo pendiente (sobran ${euros(c.margen)}).`));
-}
-
-const saldo = (cents) => (cents < 0
-  ? h('span', { class: 'negativo' }, h('span', { 'aria-hidden': 'true' }, '−'), dinero(-cents))
-  : dinero(cents));
+const saldo = (cents, clase = '') => (cents < 0
+  ? h('span', { class: 'negativo' }, h('span', { 'aria-hidden': 'true' }, '−'), dinero(-cents, clase))
+  : dinero(cents, clase));
 
 function filaFijo({ fijo: f, cuenta, pago }, cat, ym) {
   const detalle = [f.dia ? `Día ${f.dia}` : 'Sin día', cuenta ? `${cuenta.emoji} ${cuenta.nombre}` : null].filter(Boolean).join(' · ');

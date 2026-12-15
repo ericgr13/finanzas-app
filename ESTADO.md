@@ -32,7 +32,7 @@
 - Si sacas dinero de una cuenta de ahorro u objetivo hacia una de gasto diario o de recibos, cuenta como Retirada de ahorro (tiene prioridad sobre Provisión de recibos).
 - Al borrar una cuenta, sus movimientos pasan a ING (o a la primera cuenta). Las transferencias entre esa cuenta e ING se borran, porque irían de ING a ING.
 - El botón + abre Gasto, Ingreso y Transferencia (todos activos).
-- Sistema de dinero (decidido el 15-12-2026): con la nómina del mes se aparta en la cuenta de recibos lo de los fijos del mes siguiente; los recibos se cargan en esa cuenta. Lo apartado = transferencias de tipo "Provisión de recibos" hechas en el mes.
+- Sistema de dinero (decidido el 15-12-2026): el dinero de la cuenta de tipo Recibos (Imagin) paga los fijos del mes siguiente. Cubierto para el mes siguiente = saldo de esa cuenta a final de mes − fijos de este mes aún por pagar desde ella. Si no llega, la app dice cuánto pasar. Da igual cuándo se metió el dinero.
 - Un fijo pagado se guarda aparte (pagosFijos: fijo, mes, fecha, importe, cuenta) para que no se copie al mes siguiente. Resta del saldo de la cuenta, pero no cuenta dos veces en "gastado" (el fijo ya cuenta en el plan del mes).
 - Los fijos antiguos no tienen día y se pagan desde la cuenta de recibos. Si no hay cuenta de tipo Recibos, se usa ING.
 

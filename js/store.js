@@ -23,6 +23,7 @@ const cuentaING = () => ({ id: CUENTA_ING, nombre: 'ING', emoji: '🏦', tipo: '
  *   cuentas:    [{ id, nombre, emoji, tipo: 'diario' | 'recibos' | 'ahorro' | 'objetivo', inicial (puede ser negativo) }],
  *   gastos:     [{ id, fecha: 'AAAA-MM-DD', importe, categoriaId, cuentaId, nota, ing, redondeo }],
  *   ingresos:   [{ id, fecha: 'AAAA-MM-DD', importe, cuentaId, nota }]   (dinero que entra en una cuenta)
+ *   transferencias: [{ id, fecha: 'AAAA-MM-DD', importe, origenId, destinoId, concepto }]   (el tipo se calcula)
  *   objetivos:  [{ id, nombre, objetivo, limite: 'AAAA-MM', categoriaId, inicial, desde: 'AAAA-MM' }],
  *   ajustes:    { redondeoING, multiplicadorING, diaCobro (1-31: día en que se cobra la nómina) }
  * }
@@ -35,6 +36,7 @@ const vacio = () => ({
   cuentas: [cuentaING()],
   gastos: [],
   ingresos: [],
+  transferencias: [],
   objetivos: [],
   ajustes: { redondeoING: false, multiplicadorING: 1, diaCobro: 4 },
 });
@@ -135,6 +137,18 @@ function normalizar(d) {
         cuentaId: ids.has(String(g.cuentaId)) ? String(g.cuentaId) : porDefecto,
         nota: texto(g.nota),
       })),
+    // Datos antiguos sin transferencias: lista vacía. Se descartan las que van a la misma cuenta.
+    transferencias: (Array.isArray(d.transferencias) ? d.transferencias : [])
+      .filter((t) => t && t.id != null && /^\d{4}-\d{2}-\d{2}$/.test(t.fecha))
+      .map((t) => ({
+        id: String(t.id),
+        fecha: t.fecha,
+        importe: centimos(t.importe),
+        origenId: ids.has(String(t.origenId)) ? String(t.origenId) : porDefecto,
+        destinoId: ids.has(String(t.destinoId)) ? String(t.destinoId) : porDefecto,
+        concepto: texto(t.concepto).trim(),
+      }))
+      .filter((t) => t.origenId !== t.destinoId),
     objetivos: (Array.isArray(d.objetivos) ? d.objetivos : [])
       .filter((o) => o && o.id != null && typeof o.nombre === 'string' && MES.test(o.limite))
       .map((o) => ({
@@ -205,7 +219,7 @@ export const store = {
     guardar();
     avisar();
   },
-  tieneDatos: () => estado.categorias.length > 0 || estado.gastos.length > 0 || estado.ingresos.length > 0 || estado.objetivos.length > 0 || Object.keys(estado.meses).length > 0,
+  tieneDatos: () => estado.categorias.length > 0 || estado.gastos.length > 0 || estado.ingresos.length > 0 || estado.transferencias.length > 0 || estado.objetivos.length > 0 || Object.keys(estado.meses).length > 0,
   /** Avisa de cambios hechos en este dispositivo (no de los que llegan de la nube). */
   alCambiarLocal(fn) {
     cambiosLocales.add(fn);

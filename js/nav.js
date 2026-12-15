@@ -4,6 +4,7 @@ import { icono } from './iconos.js';
 import { alCambiarVista } from './router.js';
 import { formGasto } from './views/gastos.js';
 import { formIngreso } from './views/cuentas.js';
+import { formTransferencia } from './views/transferencias.js';
 
 /*
  * Barra de navegación fija abajo (en ordenador, a la izquierda):
@@ -97,7 +98,7 @@ export function iniciarNav(barra) {
     menu = h('div', { class: 'menu-mas', role: 'menu', 'aria-label': 'Añadir' },
       opcion('Gasto', 'gastos', () => formGasto()),
       opcion('Ingreso', 'mas', () => formIngreso(null)),
-      opcion('Transferencia', 'transferencia', null));
+      opcion('Transferencia', 'transferencia', () => formTransferencia()));
     document.body.append(menu);
     mas.setAttribute('aria-expanded', 'true');
     mas.classList.add('abierto');

@@ -781,3 +781,45 @@ button.objetivo:active { opacity: 0.75; }
 .ficha-saldo { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 0 8px; }
 .ficha-cuenta .list { max-height: 45vh; overflow-y: auto; }
 
+
+/* Transferencias */
+.transfer-cuentas { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 8px; }
+.transfer-cuentas .field { min-width: 0; }
+.transfer-cuentas select { width: 100%; min-width: 0; }
+.transfer-flecha { display: grid; place-items: center; height: 46px; color: var(--muted); }
+.transfer-flecha .ico { width: 20px; height: 20px; }
+.transfer-tipo {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px;
+  padding: 10px 14px; border-radius: 14px;
+  background: var(--surface-2); border: 1px solid var(--card-borde);
+}
+.transfer-tipo small { margin-left: auto; font-size: 0.78rem; font-weight: 600; color: var(--muted); }
+.transfer-tipo[data-efecto="1"] small { color: var(--ok); }
+.transfer-tipo[data-efecto="-1"] small { color: var(--danger); }
+.sugerencias { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -4px; }
+.sugerencia {
+  padding: 6px 12px; border-radius: 999px; border: 1px solid var(--card-borde);
+  background: var(--surface-2); font-size: 0.85rem; font-weight: 600; color: var(--text);
+}
+.sugerencia:active { transform: scale(0.96); }
+.aviso-form {
+  padding: 8px 12px; border-radius: 12px; font-size: 0.85rem; font-weight: 600;
+  color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent);
+}
+.row-end.neutro { color: var(--text); }
+.row-end.negativo-suave { color: var(--text); }
+
+/* Filtro de Movimientos */
+.filtro-mov span { padding: 8px 2px; font-size: 0.8rem; }
+
+/* Inicio: ahorrado este mes */
+.ahorro-mes { display: flex; flex-direction: column; gap: 8px; }
+.ahorro-mes-cab { display: flex; justify-content: space-between; align-items: center; }
+.ahorro-mes-cifras { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px; }
+.ahorro-mes-cifras .muted { font-size: 0.85rem; }
+.ahorro-mes-barra > span { background: var(--ok); }
+.ahorro-mes.mal .ahorro-mes-barra > span { background: var(--danger); }
+.ahorro-mes-retirado { font-size: 0.85rem; font-weight: 700; color: var(--danger); }
+.ahorro-mes-retirado small { font-weight: 500; }
+.ahorro-mes-ok { font-size: 0.85rem; font-weight: 700; color: var(--ok); }
+.row-sub.row-sub-largo { white-space: normal; overflow: visible; text-overflow: clip; }

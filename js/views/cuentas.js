@@ -4,13 +4,14 @@ import { h, anadir, abrirModal, confirmar, toast, campo, inputEuro, dinero } fro
 import { icono } from '../iconos.js';
 import { sumar, saldoCuenta } from '../calculos.js';
 import { formGasto, selectorDia } from './gastos.js';
+import { formTransferencia, filaTransferencia } from './transferencias.js';
 
 const EMOJIS = ['🏦', '💳', '💶', '💰', '🐷', '📈', '🧾', '🏠', '🎯', '✈️', '🚗', '🛡️'];
 
 /*
  * Cuentas: saldo actual de cada una y el total.
- * Saldo = saldo inicial + ingresos − gastos. Al tocar una cuenta se abre su ficha
- * con sus movimientos y botones para apuntar un ingreso o un gasto.
+ * Saldo = saldo inicial + ingresos − gastos ± transferencias. Al tocar una cuenta se abre su ficha
+ * con sus movimientos y botones para apuntar un ingreso, un gasto o una transferencia.
  */
 export default {
   id: 'cuentas',
@@ -68,9 +69,11 @@ function fichaCuenta(id) {
     const c = s.cuentas.find((x) => x.id === id);
     if (!c) return cerrarFicha();
     const porCat = new Map(s.categorias.map((x) => [x.id, x]));
+    const porCuenta = new Map(s.cuentas.map((x) => [x.id, x]));
     const movimientos = [
-      ...s.ingresos.filter((m) => m.cuentaId === id).map((m) => ({ ...m, ingreso: true })),
-      ...s.gastos.filter((m) => m.cuentaId === id).map((m) => ({ ...m, ingreso: false })),
+      ...s.ingresos.filter((m) => m.cuentaId === id).map((m) => ({ fecha: m.fecha, fila: () => filaMovimiento({ ...m, ingreso: true }) })),
+      ...s.gastos.filter((m) => m.cuentaId === id).map((m) => ({ fecha: m.fecha, fila: () => filaMovimiento({ ...m, ingreso: false }, porCat.get(m.categoriaId)) })),
+      ...s.transferencias.filter((t) => t.origenId === id || t.destinoId === id).map((t) => ({ fecha: t.fecha, fila: () => filaTransferencia(t, porCuenta, id) })),
     ].sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 30);
 
     const abrir = (fn) => () => { cerrarFicha(); fn(); };
@@ -81,10 +84,11 @@ function fichaCuenta(id) {
       h('div', { class: 'form-actions' },
         h('button', { class: 'btn btn-primary', type: 'button', onclick: abrir(() => formIngreso(id)) }, icono('mas'), 'Ingreso'),
         h('button', { class: 'btn', type: 'button', onclick: abrir(() => formGasto(id)) }, icono('gastos'), 'Gasto')),
+      h('button', { class: 'btn btn-block', type: 'button', onclick: abrir(() => formTransferencia({ origenId: id })) }, icono('transferencia'), 'Transferencia'),
       h('button', { class: 'btn btn-block', type: 'button', onclick: abrir(() => formCuenta(c)) }, icono('editar'), 'Editar cuenta o cambiar cuánto tienes'),
       h('h3', { class: 'dia' }, 'Últimos movimientos'),
       movimientos.length
-        ? h('ul', { class: 'list' }, movimientos.map((m) => filaMovimiento(m, porCat.get(m.categoriaId))))
+        ? h('ul', { class: 'list' }, movimientos.map((m) => m.fila()))
         : h('p', { class: 'empty' }, 'Aún no hay movimientos en esta cuenta.'));
   }
 
@@ -239,13 +243,23 @@ async function borrarCuenta(c) {
   }
   const resto = s.cuentas.filter((x) => x.id !== c.id);
   const destino = resto.find((x) => x.id === CUENTA_ING) ?? resto[0];
-  const usados = [...s.gastos, ...s.ingresos].filter((g) => g.cuentaId === c.id).length;
+  const toca = (t) => t.origenId === c.id || t.destinoId === c.id;
+  // Transferencias entre esta cuenta y la que recibe sus movimientos: quedarían de una cuenta a sí misma.
+  const sobran = s.transferencias.filter((t) => toca(t) && (t.origenId === destino.id || t.destinoId === destino.id)).length;
+  const usados = [...s.gastos, ...s.ingresos].filter((g) => g.cuentaId === c.id).length
+    + s.transferencias.filter(toca).length - sobran;
   const msg = `¿Borrar la cuenta "${c.nombre}"?` +
-    (usados ? ` Sus ${usados} movimiento(s) pasarán a ${destino.nombre}.` : '');
+    (usados ? ` Sus ${usados} movimiento(s) pasarán a ${destino.nombre}.` : '') +
+    (sobran ? ` Se borrarán ${sobran} transferencia(s) con ${destino.nombre}.` : '');
   if (!(await confirmar(msg, { ok: 'Borrar', peligro: true }))) return false;
   store.update((st) => {
     st.cuentas = st.cuentas.filter((x) => x.id !== c.id);
     [...st.gastos, ...st.ingresos].forEach((g) => { if (g.cuentaId === c.id) g.cuentaId = destino.id; });
+    st.transferencias.forEach((t) => {
+      if (t.origenId === c.id) t.origenId = destino.id;
+      if (t.destinoId === c.id) t.destinoId = destino.id;
+    });
+    st.transferencias = st.transferencias.filter((t) => t.origenId !== t.destinoId);
   });
   toast('Cuenta borrada');
   return true;

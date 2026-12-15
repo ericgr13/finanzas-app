@@ -57,11 +57,54 @@ export function gastadoPorCategoria(gastos, fijos = []) {
 /** Total gastado en un mes: fijos + variables. */
 export const gastadoMes = (s, ym) => totalFijos(repartoMes(s, ym)) + sumar(gastosDelMes(s, ym), (g) => g.importe);
 
-/** Saldo actual de una cuenta: saldo inicial + ingresos − gastos. */
-export const saldoCuenta = (s, cuentaId) =>
+/**
+ * Saldo actual de una cuenta: saldo inicial + ingresos − gastos
+ * + transferencias que llegan − transferencias que salen.
+ * `sinTransferencia`: id de una transferencia que no se cuenta (al editarla).
+ */
+export const saldoCuenta = (s, cuentaId, sinTransferencia = null) =>
   (s.cuentas.find((c) => c.id === cuentaId)?.inicial || 0)
   + sumar(s.ingresos.filter((g) => g.cuentaId === cuentaId), (g) => g.importe)
-  - sumar(s.gastos.filter((g) => g.cuentaId === cuentaId), (g) => g.importe);
+  - sumar(s.gastos.filter((g) => g.cuentaId === cuentaId), (g) => g.importe)
+  + sumar(s.transferencias.filter((t) => t.destinoId === cuentaId && t.id !== sinTransferencia), (t) => t.importe)
+  - sumar(s.transferencias.filter((t) => t.origenId === cuentaId && t.id !== sinTransferencia), (t) => t.importe);
+
+/*
+ * Tipo de una transferencia: se calcula con los tipos de las cuentas, no se guarda.
+ * efecto: +1 suma al ahorro del mes, −1 lo resta, 0 neutra.
+ */
+export const TIPOS_TRANSFERENCIA = {
+  ahorro: { emoji: '🐷', nombre: 'Ahorro', efecto: 1 },
+  objetivo: { emoji: '🎯', nombre: 'Objetivo', efecto: 1 },
+  recibos: { emoji: '🧾', nombre: 'Provisión de recibos', efecto: 0 },
+  retirada: { emoji: '⚠️', nombre: 'Retirada de ahorro', efecto: -1 },
+  traspaso: { emoji: '🔄', nombre: 'Traspaso', efecto: 0 },
+};
+
+/** Clave del tipo según las cuentas de origen y destino (objetos cuenta, pueden faltar). */
+export function tipoTransferencia(origen, destino) {
+  // Sacar dinero de ahorro u objetivo hacia el día a día o los recibos es una retirada.
+  if (['ahorro', 'objetivo'].includes(origen?.tipo) && ['diario', 'recibos'].includes(destino?.tipo)) return 'retirada';
+  if (destino?.tipo === 'ahorro') return 'ahorro';
+  if (destino?.tipo === 'objetivo') return 'objetivo';
+  if (destino?.tipo === 'recibos') return 'recibos';
+  return 'traspaso';
+}
+
+export const transferenciasDelMes = (s, ym) => s.transferencias.filter((t) => mesDe(t.fecha) === ym);
+
+/** Ahorro real del mes: { ahorrado (ahorro + objetivo), retirado, neto }. */
+export function ahorroDelMes(s, ym) {
+  const porId = new Map(s.cuentas.map((c) => [c.id, c]));
+  let ahorrado = 0;
+  let retirado = 0;
+  for (const t of transferenciasDelMes(s, ym)) {
+    const efecto = TIPOS_TRANSFERENCIA[tipoTransferencia(porId.get(t.origenId), porId.get(t.destinoId))].efecto;
+    if (efecto > 0) ahorrado += t.importe;
+    else if (efecto < 0) retirado += t.importe;
+  }
+  return { ahorrado, retirado, neto: ahorrado - retirado };
+}
 
 /** Meses de diferencia: '2026-12' → '2027-03' = 3 */
 export function mesesEntre(desde, hasta) {

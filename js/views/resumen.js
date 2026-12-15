@@ -1,7 +1,7 @@
 import { store } from '../store.js';
-import { euros, pctDe, mesLabel } from '../format.js';
+import { euros, pctDe, mesLabel, mesActual } from '../format.js';
 import { h, anadir, dinero, chip } from '../ui.js';
-import { categoriasDeTipo, totalPorTipo, redondeoDelMes, repartoMes, importeCat, gastosDelMes, gastadoPorCategoria, gastadoMes, totalFijos } from '../calculos.js';
+import { categoriasDeTipo, totalPorTipo, redondeoDelMes, repartoMes, importeCat, gastosDelMes, gastadoPorCategoria, gastadoMes, totalFijos, ahorroDelMes } from '../calculos.js';
 import { mesSeleccionado, selectorMes } from '../mes.js';
 
 export default {
@@ -28,6 +28,8 @@ export default {
       h('section', { class: 'card hero centrado' },
         h('div', { class: 'hero-cifra' }, dinero(rep.nomina, 'grande'), h('span', { class: 'hero-nota' }, 'de nómina')),
         reparto(s, rep)),
+
+      tarjetaAhorro(s, ym, totalAhorro),
 
       h('div', { class: 'seccion-titulo' }, h('h2', null, `Año ${ym.slice(0, 4)}`)),
       anio(s, ym),
@@ -65,6 +67,41 @@ export default {
     );
   },
 };
+
+/**
+ * Ahorro real del mes (transferencias de tipo Ahorro y Objetivo, menos retiradas)
+ * frente a lo previsto en el reparto de la nómina (categorías de tipo ahorro).
+ */
+function tarjetaAhorro(s, ym, previsto) {
+  const { ahorrado, retirado, neto } = ahorroDelMes(s, ym);
+  const titulo = ym === mesActual() ? 'Ahorrado este mes' : `Ahorrado en ${mesLabel(ym)}`;
+  const p = previsto > 0 ? Math.max(0, neto) / previsto : neto > 0 ? 1 : 0;
+  const conseguido = previsto > 0 && neto >= previsto;
+  const vacio = !ahorrado && !retirado;
+
+  return h('section', { class: `card ahorro-mes${neto < 0 ? ' mal' : conseguido ? ' bien' : ''}` },
+    h('div', { class: 'ahorro-mes-cab' },
+      h('span', { class: 'mini-label' }, `🐷 ${titulo}`),
+      h('a', { class: 'link', href: '#gastos' }, 'Movimientos ›')),
+    h('div', { class: 'ahorro-mes-cifras' },
+      neto < 0
+        ? h('span', { class: 'negativo' }, h('span', { 'aria-hidden': 'true' }, '−'), dinero(-neto, 'medio'))
+        : dinero(neto, 'medio'),
+      h('span', { class: 'muted' }, previsto > 0 ? ` de ${euros(previsto)} previstos` : ' (sin ahorro previsto en la nómina)')),
+    h('div', {
+      class: 'progreso ahorro-mes-barra',
+      role: 'progressbar',
+      'aria-label': `${titulo}: ${pctDe(Math.max(0, neto), previsto)} de lo previsto`,
+      'aria-valuemin': 0,
+      'aria-valuemax': 100,
+      'aria-valuenow': Math.round(Math.min(1, p) * 100),
+    }, h('span', { style: `width:${Math.min(100, p * 100).toFixed(1)}%` })),
+    retirado > 0 && h('p', { class: 'ahorro-mes-retirado' },
+      `⚠️ Retiradas de ahorro: −${euros(retirado)}`,
+      h('small', null, ` (ahorrado ${euros(ahorrado)} − retirado ${euros(retirado)})`)),
+    vacio && h('p', { class: 'nota-form' }, 'Haz una transferencia a una cuenta de ahorro u objetivo y aparecerá aquí.'),
+    conseguido && h('p', { class: 'ahorro-mes-ok' }, '🎉 Has llegado a lo previsto'));
+}
 
 /** Barra horizontal con el reparto de la nómina por categorías (y lo que queda sin asignar). */
 function reparto(s, rep) {

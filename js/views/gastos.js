@@ -3,7 +3,13 @@ import { euros, eurosCorto, parseEuros, numero, hoyISO, isoDe, mesActual, sumarM
 import { h, anadir, abrirModal, confirmar, toast, campo, inputEuro, dinero, chip } from '../ui.js';
 import { icono, anillo } from '../iconos.js';
 import { mesSeleccionado, selectorMes, irAMes } from '../mes.js';
+import { refrescar } from '../router.js';
+import { filaTransferencia, formTransferencia } from './transferencias.js';
 import { calcularRedondeo, categoriasDeTipo, gastosDelMes, gastadoPorCategoria, redondeoDelMes, mesDe, sumar, repartoMes, importeCat, totalPorTipo, totalFijos, gastadoMes, gastadoHastaDia } from '../calculos.js';
+
+// Filtro de la lista de movimientos (se mantiene al cambiar de mes o de apartado).
+const FILTROS = { todos: 'Todos', gastos: 'Gastos', ingresos: 'Ingresos', transferencias: 'Transferencias' };
+let filtro = 'todos';
 
 let ultimaCategoria = null;
 let ultimaFecha = null; // se mantiene entre gastos (para apuntar la semana de golpe)
@@ -49,14 +55,9 @@ export default {
       h('div', { class: 'seccion-titulo' }, h('h2', null, 'Gasto por mes')),
       porMes(s, mes),
 
-      h('div', { class: 'seccion-titulo' },
-        h('h2', null, 'Gastos variables'),
-        h('button', { class: 'link', type: 'button', onclick: formGasto }, 'Añadir ›')),
-      delMes.length
-        ? listaPorDias(delMes, porId, cuentas)
-        : h('button', { class: 'vacio-accion', type: 'button', onclick: formGasto },
-          h('strong', null, 'Aún no hay gastos este mes'),
-          h('span', null, 'Apunta aquí lo que vayas gastando: compra, comidas fuera, gasolina…')),
+      h('div', { class: 'seccion-titulo' }, h('h2', null, 'Movimientos del mes')),
+      selectorFiltro(),
+      listaMovimientos(s, mes, delMes, porId, cuentas),
     );
   },
 };
@@ -212,17 +213,66 @@ function porMes(s, ym) {
           h('span', { class: 'barra-mes-eje' }, inicialMes(d.m))))));
 }
 
-function listaPorDias(gastos, porId, cuentas) {
+function selectorFiltro() {
+  return h('div', { class: 'segmented filtro-mov', role: 'radiogroup', 'aria-label': 'Qué movimientos ver' },
+    Object.entries(FILTROS).map(([id, texto]) =>
+      h('label', null,
+        h('input', { type: 'radio', name: 'filtro-mov', value: id, checked: id === filtro, onchange: () => { filtro = id; refrescar(); } }),
+        h('span', null, texto))));
+}
+
+const nombreCuenta = (c) => (c ? `${c.emoji} ${c.nombre}` : 'Cuenta borrada');
+
+/** Gastos, ingresos y transferencias del mes, agrupados por día (más recientes primero). */
+function listaMovimientos(s, mes, gastos, porId, cuentas) {
+  const porCuenta = new Map(s.cuentas.map((c) => [c.id, c]));
+  const ver = (tipo) => filtro === 'todos' || filtro === tipo;
+  // Del último añadido al primero; luego por fecha (el orden se mantiene dentro del mismo día).
+  const recientes = (lista) => lista.filter((x) => mesDe(x.fecha) === mes).reverse();
+  const items = [
+    ...(ver('gastos') ? gastos.map((g) => ({ fecha: g.fecha, fila: () => filaGasto(g, porId.get(g.categoriaId), cuentas?.get(g.cuentaId)) })) : []),
+    ...(ver('ingresos') ? recientes(s.ingresos).map((i) => ({ fecha: i.fecha, fila: () => filaIngreso(i, porCuenta.get(i.cuentaId)) })) : []),
+    ...(ver('transferencias') ? recientes(s.transferencias).map((t) => ({ fecha: t.fecha, fila: () => filaTransferencia(t, porCuenta) })) : []),
+  ].sort((a, b) => b.fecha.localeCompare(a.fecha));
+
+  if (!items.length) {
+    const [titulo, texto, accion] = {
+      todos: ['Aún no hay movimientos este mes', 'Apunta aquí lo que vayas gastando: compra, comidas fuera, gasolina…', formGasto],
+      gastos: ['Aún no hay gastos este mes', 'Apunta aquí lo que vayas gastando: compra, comidas fuera, gasolina…', formGasto],
+      ingresos: ['Aún no hay ingresos este mes', 'Apunta el dinero que entra en tus cuentas con el botón +.', null],
+      transferencias: ['Aún no hay transferencias este mes', 'Mueve dinero entre tus cuentas: ahorro, recibos, objetivos…', () => formTransferencia()],
+    }[filtro];
+    return accion
+      ? h('button', { class: 'vacio-accion', type: 'button', onclick: accion }, h('strong', null, titulo), h('span', null, texto))
+      : h('div', { class: 'vacio-accion' }, h('strong', null, titulo), h('span', null, texto));
+  }
+
   const grupos = new Map();
-  for (const g of gastos) {
-    if (!grupos.has(g.fecha)) grupos.set(g.fecha, []);
-    grupos.get(g.fecha).push(g);
+  for (const it of items) {
+    if (!grupos.has(it.fecha)) grupos.set(it.fecha, []);
+    grupos.get(it.fecha).push(it);
   }
   return h('section', { class: 'card lista-dias' },
     [...grupos].map(([fecha, lista]) => [
       h('h3', { class: 'dia' }, etiquetaDia(fecha)),
-      h('ul', { class: 'list' }, lista.map((g) => filaGasto(g, porId.get(g.categoriaId), cuentas?.get(g.cuentaId)))),
+      h('ul', { class: 'list' }, lista.map((it) => it.fila())),
     ]));
+}
+
+function filaIngreso(i, cuenta) {
+  return h('li', { class: 'row' },
+    h('div', { class: 'row-main' },
+      h('span', { class: 'row-info' },
+        h('span', { class: 'row-title' }, h('span', { 'aria-hidden': 'true' }, '💶'), ' ', i.nota || 'Ingreso'),
+        h('span', { class: 'row-sub' }, `Ingreso · ${nombreCuenta(cuenta)}`)),
+      h('span', { class: 'row-end positivo' }, h('span', { class: 'num' }, `+${euros(i.importe)}`))),
+    h('button', { class: 'icon-btn danger', type: 'button', 'aria-label': 'Borrar ingreso', onclick: () => borrarIngreso(i) }, icono('papelera')));
+}
+
+async function borrarIngreso(i) {
+  if (!(await confirmar(`¿Borrar el ingreso de ${euros(i.importe)}?`, { ok: 'Borrar', peligro: true }))) return;
+  store.update((s) => { s.ingresos = s.ingresos.filter((x) => x.id !== i.id); });
+  toast('Ingreso borrado');
 }
 
 function filaGasto(g, cat, cuenta) {

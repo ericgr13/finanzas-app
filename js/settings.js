@@ -2,13 +2,15 @@ import { store } from './store.js';
 import { h, abrirModal, confirmar, toast } from './ui.js';
 import { hoyISO, numero, parseNumero } from './format.js';
 import { seccionCuenta } from './cuenta.js';
+import { seccionApplePay } from './ajustes-atajo.js';
 import { TEMAS, MODOS, temaActual, modoActual, aplicarTema, aplicarModo } from './tema.js';
 
 export function abrirAjustes() {
   let quitarCuenta = () => {};
   abrirModal('Ajustes', (cerrar) => {
     const cuenta = seccionCuenta();
-    quitarCuenta = cuenta.quitar;
+    const applePay = seccionApplePay();
+    quitarCuenta = () => { cuenta.quitar(); applePay.quitar(); };
     const { ajustes } = store.get();
 
     const multiplicador = h('input', {
@@ -96,6 +98,7 @@ export function abrirAjustes() {
         h('div', { class: 'setting' },
           h('label', { for: 'mult-ing' }, 'Multiplicador', h('small', null, 'x1 = redondeo normal')),
           h('div', { class: 'field' }, multiplicador))),
+      applePay.nodo,
       h('section', { class: 'settings-section' },
         h('h3', null, 'Datos'),
         h('div', { class: 'settings-actions' },

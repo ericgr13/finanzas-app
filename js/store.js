@@ -22,12 +22,14 @@ const cuentaING = () => ({ id: CUENTA_ING, nombre: 'ING', emoji: '🏦', tipo: '
  *   meses:      { 'AAAA-MM': { nomina, importes: { categoriaId: céntimos }, fijos: [{ id, nombre, importe, categoriaId, dia, cuentaId }] } },
  *               (fijos: dia = día del cargo 1-31 o null; cuentaId = cuenta de la que se paga, o null = la cuenta de recibos)
  *   cuentas:    [{ id, nombre, emoji, tipo: 'diario' | 'recibos' | 'ahorro' | 'objetivo', inicial (puede ser negativo) }],
- *   gastos:     [{ id, fecha: 'AAAA-MM-DD', importe, categoriaId, cuentaId, nota, ing, redondeo }],
+ *   gastos:     [{ id, fecha: 'AAAA-MM-DD', importe, categoriaId, cuentaId, nota, ing, redondeo, auto?, tarjeta?, revisar? }],
+ *               (auto: apuntado por el atajo de Apple Pay, id 'ap_<n.º en la bandeja>'; revisar: comercio sin categoría reconocida)
  *   ingresos:   [{ id, fecha: 'AAAA-MM-DD', importe, cuentaId, nota }]   (dinero que entra en una cuenta)
  *   transferencias: [{ id, fecha: 'AAAA-MM-DD', importe, origenId, destinoId, concepto }]   (el tipo se calcula)
  *   pagosFijos: [{ id, fijoId, nombre, mes: 'AAAA-MM', fecha: 'AAAA-MM-DD', importe, cuentaId }]   (fijo marcado como pagado: resta de esa cuenta)
  *   objetivos:  [{ id, nombre, objetivo, limite: 'AAAA-MM', categoriaId, inicial, desde: 'AAAA-MM' }],
  *   ajustes:    { redondeoING, multiplicadorING, diaCobro (1-31: día en que se cobra la nómina) }
+ *   atajo:      { reglas: [{ id, palabra, categoriaId }], tarjetas: [{ id, texto, cuentaId }] }   (pagos con Apple Pay)
  * }
  * Un mes sin datos propios usa los del último mes anterior que tenga.
  */
@@ -42,6 +44,7 @@ const vacio = () => ({
   pagosFijos: [],
   objetivos: [],
   ajustes: { redondeoING: false, multiplicadorING: 1, diaCobro: 4 },
+  atajo: { reglas: [], tarjetas: [] },
 });
 
 const MES = /^\d{4}-\d{2}$/;
@@ -132,6 +135,8 @@ function normalizar(d) {
         nota: texto(g.nota),
         ing: !!g.ing,
         redondeo: centimos(g.redondeo),
+        ...(g.auto ? { auto: true, tarjeta: texto(g.tarjeta) } : {}),
+        ...(g.revisar ? { revisar: true } : {}),
       })),
     ingresos: (Array.isArray(d.ingresos) ? d.ingresos : [])
       .filter((g) => g && g.id != null && /^\d{4}-\d{2}-\d{2}$/.test(g.fecha))
@@ -182,6 +187,15 @@ function normalizar(d) {
       redondeoING: !!d.ajustes?.redondeoING,
       multiplicadorING: Number.isFinite(mult) && mult > 0 ? mult : 1,
       diaCobro: Number.isInteger(+d.ajustes?.diaCobro) && +d.ajustes.diaCobro >= 1 && +d.ajustes.diaCobro <= 31 ? +d.ajustes.diaCobro : 4,
+    },
+    // Equivalencias del atajo de Apple Pay (datos antiguos: vacías).
+    atajo: {
+      reglas: (Array.isArray(d.atajo?.reglas) ? d.atajo.reglas : [])
+        .filter((r) => r && r.id != null && texto(r.palabra).trim() && r.categoriaId != null)
+        .map((r) => ({ id: String(r.id), palabra: r.palabra.trim().toLowerCase(), categoriaId: String(r.categoriaId) })),
+      tarjetas: (Array.isArray(d.atajo?.tarjetas) ? d.atajo.tarjetas : [])
+        .filter((t) => t && t.id != null && texto(t.texto).trim() && ids.has(String(t.cuentaId)))
+        .map((t) => ({ id: String(t.id), texto: t.texto.trim(), cuentaId: String(t.cuentaId) })),
     },
   };
 }

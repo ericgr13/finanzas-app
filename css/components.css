@@ -853,3 +853,42 @@ button.objetivo:active { opacity: 0.75; }
 .mes-resumen-fila small.mal { color: var(--danger); font-weight: 700; }
 .mes-resumen-fila small.bien { color: var(--ok); font-weight: 700; }
 .mes-resumen-dato { font-weight: 700; font-size: 0.9rem; white-space: nowrap; }
+/* ---------- Apple Pay ---------- */
+.row-etiquetas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.marca-auto,
+.marca-revisar {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.marca-auto { background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); }
+.marca-revisar { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+.por-revisar .empty { margin-bottom: 4px; }
+
+.equivalencias { padding: 12px 0 4px; border-top: 1px solid var(--border); margin-top: 12px; }
+.equivalencias .setting-text small { display: block; color: var(--muted); font-size: 0.8rem; margin-top: 2px; }
+.equivalencias-lista { list-style: none; margin: 0 0 8px; padding: 0; }
+.equivalencia { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; }
+.equivalencia-texto { min-width: 0; overflow-wrap: anywhere; font-size: 0.9rem; }
+.equivalencia-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; }
+.equivalencia-form input,
+.equivalencia-form select { min-width: 0; width: 100%; }
+@media (max-width: 420px) {
+  .equivalencia-form { grid-template-columns: 1fr auto; }
+  .equivalencia-form input { grid-column: 1 / -1; }
+}
+
+.copiable { display: flex; align-items: center; gap: 8px; }
+.copiable code {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+  user-select: all;
+}

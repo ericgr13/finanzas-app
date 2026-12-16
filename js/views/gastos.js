@@ -5,6 +5,7 @@ import { icono, anillo } from '../iconos.js';
 import { mesSeleccionado, selectorMes, irAMes } from '../mes.js';
 import { refrescar } from '../router.js';
 import { filaTransferencia, formTransferencia } from './transferencias.js';
+import { ponerRegla } from '../atajo.js';
 import { calcularRedondeo, categoriasDeTipo, gastosDelMes, gastadoPorCategoria, redondeoDelMes, mesDe, sumar, repartoMes, importeCat, totalPorTipo, totalFijos, gastadoMes, gastadoHastaDia, dineroLibre } from '../calculos.js';
 
 // Filtro de la lista de movimientos (se mantiene al cambiar de mes o de apartado).
@@ -36,6 +37,8 @@ export default {
       selectorMes(),
 
       cabecera(s, mes, delMes),
+
+      porRevisar(s, porId, cuentas),
 
       (s.ajustes.redondeoING || redondeo > 0) &&
         h('section', { class: 'card redondeo-banner' },
@@ -298,17 +301,80 @@ async function borrarIngreso(i) {
   toast('Ingreso borrado');
 }
 
-function filaGasto(g, cat, cuenta) {
-  return h('li', { class: 'row' },
-    h('div', { class: 'row-main' },
-      h('span', { class: 'row-info' },
-        h('span', { class: 'row-title' }, g.nota || cat?.nombre || 'Gasto'),
+/** Gastos de Apple Pay sin categoría reconocida (de cualquier mes). Se tocan para elegirla. */
+function porRevisar(s, porId, cuentas) {
+  const lista = s.gastos.filter((g) => g.revisar).sort((a, b) => b.fecha.localeCompare(a.fecha));
+  if (!lista.length) return null;
+  return [
+    h('div', { class: 'seccion-titulo' }, h('h2', null, `Por revisar (${lista.length})`)),
+    h('section', { class: 'card por-revisar' },
+      h('p', { class: 'empty' }, 'Pagos con Apple Pay de comercios que la app no reconoce. Toca uno para elegir su categoría.'),
+      h('ul', { class: 'list' }, lista.map((g) => filaGasto(g, porId.get(g.categoriaId), cuentas?.get(g.cuentaId), true)))),
+  ];
+}
+
+function filaGasto(g, cat, cuenta, conFecha = false) {
+  const sub = [conFecha && etiquetaDia(g.fecha), cuenta && `${cuenta.emoji} ${cuenta.nombre}`].filter(Boolean).join(' · ');
+  const info = [
+    h('span', { class: 'row-info' },
+      h('span', { class: 'row-title' }, g.nota || cat?.nombre || 'Gasto'),
+      h('span', { class: 'row-etiquetas' },
         chip(cat),
-        cuenta && h('span', { class: 'row-sub' }, cuenta.emoji + ' ' + cuenta.nombre)),
-      h('span', { class: 'row-end' },
-        dinero(g.importe),
-        g.redondeo > 0 && h('span', { class: 'row-extra num' }, `+${euros(g.redondeo)} ING`))),
+        g.auto && h('span', { class: 'marca-auto', title: 'Apuntado solo con Apple Pay' }, '📲 Apple Pay'),
+        g.revisar && h('span', { class: 'marca-revisar' }, 'Por revisar')),
+      sub && h('span', { class: 'row-sub' }, sub)),
+    h('span', { class: 'row-end' },
+      dinero(g.importe),
+      g.redondeo > 0 && h('span', { class: 'row-extra num' }, `+${euros(g.redondeo)} ING`)),
+  ];
+  // Los automáticos se pueden tocar para cambiar la categoría.
+  return h('li', { class: 'row' },
+    g.auto
+      ? h('button', { class: 'row-main', type: 'button', 'aria-label': `${g.nota}: elegir categoría`, onclick: () => elegirCategoria(g) }, info)
+      : h('div', { class: 'row-main' }, info),
     h('button', { class: 'icon-btn danger', type: 'button', 'aria-label': 'Borrar gasto', onclick: () => borrarGasto(g) }, icono('papelera')));
+}
+
+/** Elegir la categoría de un gasto automático y, si se quiere, recordarla para ese comercio. */
+function elegirCategoria(g) {
+  const categorias = categoriasDeTipo(store.get(), 'gasto');
+  if (!categorias.length) return toast('Primero crea una categoría de tipo Gasto');
+  abrirModal(g.revisar ? 'Por revisar' : 'Cambiar categoría', (cerrar) => {
+    const seleccion = categorias.some((c) => c.id === g.categoriaId) ? g.categoriaId : categorias[0].id;
+    const categoria = h('select', null,
+      categorias.map((c) => h('option', { value: c.id, selected: c.id === seleccion }, `${c.emoji} ${c.nombre}`)));
+    const palabra = h('input', { type: 'text', maxlength: 40, autocomplete: 'off', value: (g.nota || '').toLowerCase() });
+    const recordar = h('input', { type: 'checkbox', checked: !!g.revisar });
+    palabra.disabled = !recordar.checked;
+    recordar.addEventListener('change', () => { palabra.disabled = !recordar.checked; });
+    return h('form', {
+      class: 'form',
+      novalidate: true,
+      onsubmit: (e) => {
+        e.preventDefault();
+        const p = palabra.value.trim();
+        if (recordar.checked && !p) return toast('Escribe la palabra del comercio');
+        let otros = 0;
+        store.update((st) => {
+          const x = st.gastos.find((y) => y.id === g.id);
+          if (x) {
+            x.categoriaId = categoria.value;
+            delete x.revisar;
+          }
+          if (recordar.checked) otros = ponerRegla(st, p, categoria.value);
+        });
+        cerrar();
+        toast(otros ? `Guardado · ${otros} más con la misma categoría` : 'Guardado');
+      },
+    },
+      h('p', { class: 'modal-text' }, `${g.nota} · ${euros(g.importe)} · ${etiquetaDia(g.fecha)}`),
+      campo('Categoría', categoria, 'revisar-categoria'),
+      h('label', { class: 'check' }, recordar, 'Recordarlo para los próximos pagos en este comercio'),
+      campo('Palabra del comercio', palabra, 'revisar-palabra'),
+      h('div', { class: 'form-actions' },
+        h('button', { class: 'btn', type: 'button', onclick: cerrar }, 'Cancelar'),
+        h('button', { class: 'btn btn-primary', type: 'submit' }, 'Guardar')));
+  });
 }
 
 async function borrarGasto(g) {

@@ -1,4 +1,4 @@
-# Estado del proyecto (15-12-2026)
+# Estado del proyecto (16-12-2026)
 
 ## Hecho
 - Primera versión: nómina por mes, resumen, gastos y redondeo ING.
@@ -19,6 +19,7 @@
 - Dinero libre para gastar = nómina − fijos del mes siguiente (provisión) − ahorro previsto − gastos variables. Se ve arriba en Movimientos y en Inicio, junto al estado de la provisión.
 - La app se recarga sola cuando hay una versión nueva, también la anclada en el iPhone (si hay un formulario abierto, espera a la próxima vez que se abra).
 - Inicio: tarjeta "Ahorrado este mes" (transferencias de ahorro y objetivo menos retiradas) frente a lo previsto en la nómina, con barra de progreso y retiradas en rojo.
+- Pagos con Apple Pay apuntados solos: un atajo del iPhone (automatización "Transacción") manda importe, comercio y tarjeta a Supabase; al abrir la app se convierten en gastos (cuenta según la tarjeta, categoría según palabras del comercio, nota = comercio, fecha del pago). El atajo enseña "4,50 € en Bares · Te quedan X € de bares" (⚠️ si te pasas). En Movimientos: marca 📲 Apple Pay y apartado "Por revisar" para los comercios no reconocidos. En Ajustes: clave (crear, cambiar, desactivar), tarjetas → cuenta y comercios → categoría. Guía: docs/atajo-ios.md.
 
 ## Decisiones
 - Sin frameworks: HTML, CSS y JavaScript puros. Funciona como app instalable y sin conexión (salvo en local).
@@ -36,8 +37,13 @@
 - Rutina mensual: al cobrar, transferencia ING → Imagin (botón "Pasar X € a Imagin" en Plan → Fijos); al cobrarse cada fijo, pulsar "Pagar". Para cuadrar Imagin una vez: primero marcar los fijos ya cobrados y después escribir su saldo real (si no, se restan dos veces).
 - Un fijo pagado se guarda aparte (pagosFijos: fijo, mes, fecha, importe, cuenta) para que no se copie al mes siguiente. Resta del saldo de la cuenta, pero no cuenta dos veces en "gastado" (el fijo ya cuenta en el plan del mes).
 - Los fijos antiguos no tienen día y se pagan desde la cuenta de recibos. Si no hay cuenta de tipo Recibos, se usa ING.
+- Apple Pay: el atajo llama a una función de Supabase (registrar_pago) que solo puede escribir en una bandeja aparte (atajo_pendientes) con un rol propio; no toca la tabla finanzas. La clave secreta no está en el código: se crea en Ajustes y en Supabase solo se guarda su huella. Límites: 30 claves incorrectas cada 10 min (en total) y 60 pagos por hora y usuario.
+- La bandeja solo se vacía cuando los gastos ya están en la nube. Cada gasto automático lleva el n.º de la bandeja (ap_N), así que nunca se apunta dos veces. Si llega el mismo pago (importe, comercio y tarjeta) dos veces en 3 minutos, el segundo no se guarda.
+- Para responder al atajo, la app publica en Supabase las reglas de comercios y lo que queda de cada presupuesto del mes; el atajo resta los pagos que aún están en la bandeja. Si no reconoce el comercio: "Sin categoría" y Por revisar. Tarjeta sin equivalencia: ING.
+- Bizums y transferencias se siguen apuntando a mano con el +.
 
 ## Falta / problemas abiertos
+- Apple Pay: ejecutar supabase/atajo-apple-pay.sql en Supabase, crear la clave en Ajustes y montar el atajo (docs/atajo-ios.md). Probar con un pago real, un pago repetido y una clave incorrecta. Comprobar que el nombre de tarjeta que manda el iPhone coincide con las equivalencias.
 - Comprobar en Supabase que las reglas de acceso impiden ver datos de otros usuarios.
 - Probar la sincronización con dos dispositivos a la vez (qué pasa si se edita en ambos sin conexión).
 - Comprobar en el iPhone que la recarga automática funciona con el próximo cambio.

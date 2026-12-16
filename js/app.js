@@ -3,6 +3,7 @@ import { abrirAjustes } from './settings.js';
 import { inicioPendiente } from './cuenta.js';
 import { auth } from './auth.js';
 import { iniciarSync } from './sync.js';
+import { iniciarAtajo } from './atajo.js';
 import { toast } from './ui.js';
 import { icono } from './iconos.js';
 import { iniciarTema } from './tema.js';
@@ -33,6 +34,7 @@ btnAjustes.append(icono('ajustes'));
 btnAjustes.addEventListener('click', abrirAjustes);
 
 iniciarSync();
+iniciarAtajo();
 if (retornoLogin) toast(retornoLogin.error || 'Sesión iniciada');
 // Si el iPhone recargó la app al ir al Correo a por el código, se vuelve al paso del código.
 else if (inicioPendiente()) abrirAjustes();

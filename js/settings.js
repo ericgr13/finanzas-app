@@ -1,6 +1,6 @@
 import { store } from './store.js';
 import { h, abrirModal, confirmar, toast } from './ui.js';
-import { hoyISO, euros } from './format.js';
+import { hoyISO, euros, numero, parseNumero } from './format.js';
 import { sumarArchivo, sinNovedades } from './importar.js';
 import { seccionCuenta } from './cuenta.js';
 import { seccionCategorias } from './categorias.js';
@@ -54,6 +54,7 @@ export function abrirAjustes() {
 
     return h('div', null,
       categorias.nodo,
+      seccionRedondeo(),
       h('section', { class: 'settings-section' },
         h('h3', null, 'Datos'),
         h('div', { class: 'settings-actions' },
@@ -100,6 +101,36 @@ function exportar() {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   toast('Copia exportada');
+}
+
+/** Redondeo de ING. Solo afecta a los gastos que se apunten desde ese momento. */
+function seccionRedondeo() {
+  const { redondeoING, multiplicadorING } = store.get().ajustes;
+  const multiplicador = h('input', {
+    type: 'text', id: 'mult-ing', inputmode: 'decimal', autocomplete: 'off', value: numero(multiplicadorING), disabled: !redondeoING,
+    onchange: (e) => {
+      const v = parseNumero(e.target.value);
+      const vale = v > 0 && v <= 100;
+      if (vale) store.update((s) => { s.ajustes.multiplicadorING = v; });
+      else toast('Multiplicador no válido');
+      e.target.value = numero(store.get().ajustes.multiplicadorING);
+    },
+  });
+  const interruptor = h('input', {
+    type: 'checkbox', id: 'redondeo-ing', class: 'switch', role: 'switch', checked: redondeoING,
+    onchange: (e) => {
+      store.update((s) => { s.ajustes.redondeoING = e.target.checked; });
+      multiplicador.disabled = !e.target.checked;
+    },
+  });
+  return h('section', { class: 'settings-section' },
+    h('h3', null, 'Redondeo de ING'),
+    h('div', { class: 'setting' },
+      h('label', { for: 'redondeo-ing' }, 'Redondear al pagar con tarjeta', h('small', null, 'Resta de «Te quedan», pero no de las categorías: es ahorro')),
+      interruptor),
+    h('div', { class: 'setting' },
+      h('label', { for: 'mult-ing' }, 'Multiplicador', h('small', null, 'x1 = redondeo normal')),
+      h('div', { class: 'field' }, multiplicador)));
 }
 
 /** Modo claro/oscuro (solo en este dispositivo). */

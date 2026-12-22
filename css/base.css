@@ -21,6 +21,8 @@
   --primary-contrast: #0d1a2e;
   --barra-categoria: #c5ccd2;
   --cobrado: #6e767e;
+  --bloque-ahorro: #2c4263;
+  --bloque-ahorro-sub: #c4d3e8;
   --warn: #ffb566;
   --danger: #ff8a7a;
   color-scheme: dark;
@@ -42,6 +44,8 @@
   --primary-contrast: #ffffff;
   --barra-categoria: #5a6269;
   --cobrado: #9aa2a9;
+  --bloque-ahorro: #c9daf8;
+  --bloque-ahorro-sub: #3a5276;
   --warn: #a84b00;
   --danger: #c0322b;
   color-scheme: light;

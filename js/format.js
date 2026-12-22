@@ -9,6 +9,12 @@ const pad = (n) => String(n).padStart(2, '0');
 /** Céntimos → "1.234,56 €" */
 export const euros = (cents) => fmtEuro.format(cents / 100);
 
+/** Céntimos → "−12,50 €", con el signo menos de verdad. */
+export const conSigno = (cents) => `${cents < 0 ? '−' : ''}${euros(Math.abs(cents))}`;
+
+/** Como conSigno, pero sin ",00": "680 €" */
+export const sinCeros = (cents) => conSigno(cents).replace(',00', '');
+
 /** Céntimos → "90" o "90,50" (sin símbolo) */
 export const eurosCorto = (cents) => (cents % 100 === 0 ? fmtEntero : fmtDecimal).format(cents / 100);
 
@@ -55,6 +61,9 @@ export function mesLabel(ym) {
   const s = new Date(y, m - 1, 1).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }).replace(' de ', ' ');
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
+
+/** "2026-12" → "diciembre" */
+export const nombreMes = (ym) => mesLabel(ym).split(' ')[0].toLowerCase();
 
 /** "2026-12-14" → "lun, 14 dic" */
 export function fechaCorta(iso) {

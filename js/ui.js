@@ -23,8 +23,9 @@ export function h(tag, props, ...hijos) {
 /**
  * Abre un modal. `contenido` puede ser un nodo o una función (cerrar) => nodo. Devuelve cerrar().
  * `cabecera`: (cerrar) => nodo que va encima de la hoja, en lugar del título y la ✕.
+ * `pantalla`: ocupa toda la pantalla y el contenido pone su propio título.
  */
-export function abrirModal(titulo, contenido, { alCerrar, cabecera } = {}) {
+export function abrirModal(titulo, contenido, { alCerrar, cabecera, pantalla } = {}) {
   const root = document.getElementById('modal-root');
   let cerrado = false;
   // Escape cierra la ventana, salvo si se está usando un calendario (entonces solo cierra el calendario).
@@ -36,10 +37,10 @@ export function abrirModal(titulo, contenido, { alCerrar, cabecera } = {}) {
     document.removeEventListener('keydown', onKey);
     alCerrar?.();
   }
-  const overlay = h('div', { class: `modal-overlay${cabecera ? ' con-cabecera' : ''}`, onclick: (e) => { if (e.target === overlay) cerrar(); } },
+  const overlay = h('div', { class: `modal-overlay${cabecera ? ' con-cabecera' : ''}${pantalla ? ' pantalla' : ''}`, onclick: (e) => { if (e.target === overlay) cerrar(); } },
     cabecera?.(() => cerrar()),
     h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': titulo, tabindex: '-1' },
-      !cabecera && h('div', { class: 'modal-head' },
+      !cabecera && !pantalla && h('div', { class: 'modal-head' },
         h('h2', null, titulo),
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar', onclick: () => cerrar() }, icono('cerrar'))),
       typeof contenido === 'function' ? contenido(cerrar) : contenido));

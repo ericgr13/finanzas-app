@@ -727,6 +727,46 @@ button.objetivo:active { opacity: 0.75; }
 .dividir-cobrado input:focus { outline: none; }
 .dividir .hoja-botones { --s: 128px; --pie: max(12px, env(safe-area-inset-bottom)); margin-top: auto; }
 
+/* ---------- Día de cobro (pantalla completa) ---------- */
+.modal-overlay.pantalla { background: var(--bg); }
+.pantalla .modal { height: 100%; max-height: none; padding: max(12px, env(safe-area-inset-top)) 24px 0; border-radius: 0; background: var(--bg); animation: none; }
+.pantalla .modal::before { display: none; }
+
+.cobro { display: flex; flex-direction: column; min-height: 100%; }
+.cobro-volver { display: flex; align-items: center; gap: 6px; align-self: flex-start; height: 44px; margin-left: -6px; padding: 0 12px 0 0; border: 0; background: none; font-size: 15px; color: var(--muted); }
+.cobro-volver .ico { width: 20px; height: 20px; stroke-width: 2; }
+.cobro h2 { margin-top: clamp(0px, 100dvh - 700px, 16px); font-size: 28px; line-height: 34px; letter-spacing: -0.025em; }
+
+.cobro-fila { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; font-size: 16px; }
+.cobro-fila > span:first-child { color: var(--muted); }
+.cobro-nomina { margin: clamp(0px, 100dvh - 700px, 16px) 0 8px; font-size: 17px; }
+.cobro-nomina .cobro-importe { font-size: 22px; font-weight: 500; }
+
+.cobro-importe { display: flex; min-width: 0; gap: 0.25em; white-space: nowrap; }
+.cobro-importe input { text-align: right; }
+.cobro-importe input:focus { outline: none; }
+.cobro-importe input[aria-invalid] { color: var(--danger); }
+.cobro-fila:focus-within, .cobro-bloque:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 8px; }
+.cobro-signo { display: grid; place-items: center; width: 44px; height: 44px; margin: 0 0 0 auto; padding: 0; border: 0; border-radius: 50%; background: var(--surface-2); }
+
+/* Cada bloque mide según su importe, con un mínimo para que se lea */
+.cobro-bloques { flex: 1 0 260px; display: flex; flex-direction: column; gap: 4px; max-height: 420px; }
+.cobro-bloque { flex: 1 1 0; min-height: 68px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px 20px; border-radius: 8px; font-size: 17px; line-height: 22px; transition: flex-grow 0.25s ease-out; }
+.cobro-bloque small { display: block; margin-top: 2px; font-size: 14px; line-height: 19px; }
+.cobro-bloque .cobro-importe { font-size: 22px; line-height: 26px; font-weight: 500; }
+.cobro-ahorro { border-radius: 22px 22px 8px 8px; background: var(--bloque-ahorro); }
+.cobro-ahorro small { color: var(--bloque-ahorro-sub); }
+.cobro-recibos { background: var(--tecla); }
+.cobro-recibos small { color: var(--barra-categoria); }
+.cobro-gastar { min-height: 112px; flex-direction: column; gap: 0; border-radius: 8px 8px 22px 22px; background: var(--primary); color: var(--primary-contrast); font-weight: 500; }
+.cobro-gastar strong { font-size: 64px; line-height: 64px; font-weight: 500; letter-spacing: -0.04em; white-space: nowrap; }
+.cobro-gastar strong small { display: inline; margin: 0; font-size: 32px; line-height: 1; letter-spacing: -0.02em; }
+.cobro-gastar strong.larga { font-size: 50px; }
+
+.cobro-filas { margin: 10px 0; }
+.cobro-pie { position: sticky; bottom: 0; margin-top: auto; padding: 4px 0 max(16px, env(safe-area-inset-bottom)); background: var(--bg); }
+.cobro-pie .btn { min-height: 56px; background: var(--text); color: var(--bg); font-size: 17px; font-weight: 600; }
+
 /* ---------- Toast ---------- */
 #toast-root {
   position: fixed;

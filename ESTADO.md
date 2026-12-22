@@ -4,16 +4,17 @@
 - Fase 1 hecha: aspecto nuevo en toda la app (letra Geist, grises y un solo azul, oscuro por defecto, iconos de línea) e Inicio nuevo: mes en una hoja, marca del día de hoy, "al día", categorías por cercanía al límite y últimos gastos. Tocar una categoría filtra Gastos.
 - Fase 2 hecha: añadir y editar un gasto en una hoja con teclado propio, categorías por uso, "ING con tarjeta" (con redondeo, si está activado) o "por Bizum", y borrar con "Deshacer". "Ingreso" está apagado hasta la 4b.
 - Fase 3 hecha: tarjeta "Te deben", total de cada día (solo mi parte), lupa (busca en todos los meses) y "Dividir" entre 2 y 10 o a mano, con lo cobrado a trozos (`cobradoImporte`, solo si falta algo por cobrar). "Cuadrar" llega en la fase 5; hasta entonces en Gastos sigue el selector de mes.
+- Fase 4 hecha: "Te quedan" arrastra lo que sobró del mes anterior (calculado siempre al momento, no se guarda) y resta los redondeos de ING. La nómina de un mes no cuenta hasta repartirla: pantalla completa al tocar "Te quedan" o con el botón "Repartir la nómina de…", que sale si el mes no está empezado. Vuelve a Ajustes el "Redondeo de ING".
 - Inicio ya no enseña el desglose de la nómina ni los quesitos. El color de cada categoría se guarda, pero no se ve.
 - La versión anterior está en la etiqueta "antes-de-grafito".
 
 ## Versión simple (la actual)
-- Al tocar la tarjeta de Inicio se ponen "Nómina", "Pasado a ahorro" y "Pasado a Imagin". "Para gastar" = nómina − ahorro − Imagin. Los meses siguientes copian los tres hasta que se cambien. Solo en diciembre de 2026 hay además un "Ajuste" opcional (suma o resta), que no se copia.
-- "Te quedan" = para gastar − gastos del mes pagados desde ING. Los de otras cuentas (Imagin) no restan y salen en la lista con "no resta".
+- "Para gastar" = nómina − ahorro − recibos + lo que sobró del mes anterior + ajuste (solo se ve si no es cero y no pasa al mes siguiente). En un mes sin repartir la nómina: solo lo que sobró. El primer mes repartido no arrastra nada.
+- "Te quedan" = para gastar − gastos del mes pagados desde ING − sus redondeos. Los de otras cuentas (Imagin) no restan y salen en la lista con "no resta".
 - Pantallas: Inicio (tarjeta y quesitos por categoría, solo con gastos de ING), Gastos (lista) y Ajustes (categorías con presupuesto, archivo, exportar e importar, Apple Pay, sesión y apariencia). El + abre directamente un gasto.
 - Gastos compartidos: las categorías y el mensaje del atajo cuentan solo mi parte. "Te quedan" resta el importe menos lo ya cobrado, en el mes del gasto. "Te deben" junta los pendientes de todos los meses.
 - Al tocar un gasto se edita (importe, día, categoría, cuenta y nota) o se borra. En los de Apple Pay se puede además recordar la categoría para ese comercio.
-- Oculto, con los datos guardados: cuentas, ingresos, transferencias, saldos, nómina, fijos, objetivos, ahorro, redondeo y resumen del año. Los fijos marcados como pagados no restan.
+- Oculto, con los datos guardados: cuentas, ingresos, transferencias, saldos, nómina, fijos, objetivos, ahorro y resumen del año. Los fijos marcados como pagados no restan.
 - El mensaje del atajo de Apple Pay ("Te quedan X € de…") también cuenta solo los gastos de ING.
 - La versión anterior está en git con la etiqueta "version-completa". Lo que sigue describe esa versión; donde no coincida, manda este apartado.
 

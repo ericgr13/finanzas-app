@@ -33,6 +33,7 @@ const ASSETS = [
   'js/tema.js',
   'js/views/resumen.js',
   'js/views/gastos.js',
+  'js/views/cobro.js',
 ];
 
 self.addEventListener('install', (e) => {

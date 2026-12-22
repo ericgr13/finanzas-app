@@ -22,8 +22,9 @@ const cuentaING = () => ({ id: CUENTA_ING, nombre: 'ING', emoji: '🏦', tipo: '
  *   meses:      { 'AAAA-MM': { nomina, importes: { categoriaId: céntimos }, fijos: [{ id, nombre, importe, categoriaId, dia, cuentaId, desde, hasta }] } },
  *               (fijos: dia = día del cargo 1-31 o null; cuentaId = cuenta de la que se paga, o null = la cuenta de recibos;
  *                desde / hasta = primer y último mes 'AAAA-MM' en que cuenta, o null = sin límite)
- *   paraGastar: { 'AAAA-MM': { nomina, ahorro, imagin, ajuste } }   (para gastar = nomina − ahorro − imagin + ajuste; el ajuste
- *               puede ser negativo y no se copia al mes siguiente. Un número suelto es la cifra única de la versión anterior)
+ *   paraGastar: { 'AAAA-MM': { nomina, ahorro, imagin, ajuste } }   (reparto de la nómina: el mes está "empezado" si lo tiene.
+ *               Para gastar = nomina − ahorro − imagin + ajuste + lo que sobró del mes anterior, que se calcula y no se guarda.
+ *               El ajuste puede ser negativo y no se copia. Un número suelto es la cifra única de la versión anterior)
  *   cuentas:    [{ id, nombre, emoji, tipo: 'diario' | 'recibos' | 'ahorro' | 'objetivo', inicial (puede ser negativo) }],
  *   gastos:     [{ id, fecha: 'AAAA-MM-DD', importe, categoriaId, cuentaId, nota, ing, redondeo, devuelven?, cobrado?, cobradoImporte?, auto?, tarjeta?, revisar? }],
  *               (devuelven: lo que me devuelven de un gasto compartido; cobrado: ya me lo han pagado todo;
@@ -36,9 +37,9 @@ const cuentaING = () => ({ id: CUENTA_ING, nombre: 'ING', emoji: '🏦', tipo: '
  *   ajustes:    { redondeoING, multiplicadorING, diaCobro (1-31: día en que se cobra la nómina) }
  *   atajo:      { reglas: [{ id, palabra, categoriaId }], tarjetas: [{ id, texto, cuentaId }] }   (pagos con Apple Pay)
  * }
- * Un mes sin datos propios (o sin cifra para gastar) usa los del último mes anterior que tenga.
+ * Un mes sin datos propios en `meses` usa los del último mes anterior que tenga. En `paraGastar`, no.
  * No se muestran, pero se conservan: nomina, fijos, ingresos, transferencias, pagosFijos, objetivos,
- * categorías de ahorro, saldo inicial de las cuentas, redondeoING, multiplicadorING y diaCobro.
+ * categorías de ahorro, saldo inicial de las cuentas y diaCobro.
  */
 const vacio = () => ({
   version: VERSION,

@@ -160,7 +160,7 @@ export function provisionMes(s, ym) {
 }
 
 /** Cuenta de tipo Recibos (p. ej. Imagin), o undefined si no hay. */
-const cuentaTipoRecibos = (s) => s.cuentas.find((c) => c.tipo === 'recibos');
+export const cuentaTipoRecibos = (s) => s.cuentas.find((c) => c.tipo === 'recibos');
 
 /**
  * Gastos del mes que se pagan con la nómina de este mes: todos menos los de la cuenta de recibos,
@@ -307,25 +307,47 @@ export function gastosQueRestan(s, ym) {
   return gastosDelMes(s, ym).filter((g) => g.cuentaId === id);
 }
 
+/** Un mes está empezado cuando tiene su propio reparto de la nómina. */
+export const mesEmpezado = (s, ym) => s.paraGastar[ym] != null;
+
 /**
- * Cifra "Para gastar este mes": { importe, partes, heredadoDe }.
- * importe = nómina − ahorro − Imagin + ajuste. partes = null si solo hay una cifra suelta (versión anterior).
- * Si el mes no tiene datos, usa los del último mes anterior, sin su ajuste (heredadoDe = ese mes). Sin ninguno: importe null.
+ * Reparto { nomina, ahorro, imagin, ajuste } de un mes. Si no está empezado, se propone el del último mes
+ * anterior que lo tenga, sin su ajuste. null si no hay ninguno (o solo la cifra suelta de la versión anterior).
  */
-export function paraGastar(s, ym) {
-  const propio = s.paraGastar[ym] != null;
-  const mes = propio ? ym : Object.keys(s.paraGastar).filter((k) => k < ym).sort().pop();
-  if (!mes) return { importe: null, partes: null, heredadoDe: null };
-  const v = s.paraGastar[mes];
-  const heredadoDe = propio ? null : mes;
-  if (typeof v === 'number') return { importe: v, partes: null, heredadoDe };
-  const partes = { ...v, ajuste: propio ? v.ajuste : 0 };
-  return { importe: partes.nomina - partes.ahorro - partes.imagin + partes.ajuste, partes, heredadoDe };
+export function repartoNomina(s, ym) {
+  const propio = s.paraGastar[ym];
+  if (propio != null && typeof propio === 'object') return { ...propio };
+  const previo = Object.keys(s.paraGastar).filter((k) => k < ym && typeof s.paraGastar[k] === 'object').sort().pop();
+  return previo ? { ...s.paraGastar[previo], ajuste: 0 } : null;
 }
 
-/** Te quedan = para gastar este mes − gastos del mes pagados desde ING (los compartidos, menos lo que ya me han devuelto). */
+/** Lo que aporta la nómina de un mes: nómina − ahorro − recibos + ajuste. Sin empezar, nada. */
+function aportado(s, ym) {
+  const v = s.paraGastar[ym] ?? 0;
+  return typeof v === 'number' ? v : v.nomina - v.ahorro - v.imagin + v.ajuste;
+}
+
+/** Lo que ha salido de ING en un mes: gastos (menos lo ya cobrado) + sus redondeos. */
+const salidoDeING = (s, ym) => sumar(gastosQueRestan(s, ym), (g) => salidoDeCuenta(g) + (g.redondeo || 0));
+
+/**
+ * Te quedan = para gastar − lo que ha salido de ING: { importe, sobro, gastado, queda }.
+ * importe (para gastar) = lo que aporta la nómina del mes + sobro, que es "Te quedan" del mes anterior.
+ * Se calcula siempre desde el primer mes empezado, que no arrastra nada: así, si cambia un mes, cambian los siguientes.
+ * Antes de ese mes, o si no hay ninguno: importe null.
+ */
 export function teQuedan(s, ym) {
-  const { importe, partes, heredadoDe } = paraGastar(s, ym);
-  const gastado = sumar(gastosQueRestan(s, ym), salidoDeCuenta);
-  return { importe, partes, heredadoDe, gastado, queda: (importe ?? 0) - gastado };
+  const primero = Object.keys(s.paraGastar).sort()[0];
+  if (!primero || ym < primero) {
+    const gastado = salidoDeING(s, ym);
+    return { importe: null, sobro: 0, gastado, queda: -gastado };
+  }
+  let r = { queda: 0 };
+  for (let m = primero; m <= ym; m = sumarMes(m, 1)) {
+    const sobro = r.queda;
+    const importe = aportado(s, m) + sobro;
+    const gastado = salidoDeING(s, m);
+    r = { importe, sobro, gastado, queda: importe - gastado };
+  }
+  return r;
 }

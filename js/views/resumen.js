@@ -1,22 +1,18 @@
 import { store } from '../store.js';
-import { euros, parseEuros, partesEuro, centsToInput, mesLabel, mesActual, hoyISO } from '../format.js';
-import { h, anadir, abrirModal, toast, campo, inputEuro } from '../ui.js';
+import { euros, partesEuro, conSigno, sinCeros, nombreMes, mesActual, hoyISO } from '../format.js';
+import { h, anadir } from '../ui.js';
 import { icono, iconoCategoria } from '../iconos.js';
-import { categoriasDeTipo, gastosQueRestan, gastadoPorCategoria, teQuedan, paraGastar, repartoMes, importeCat } from '../calculos.js';
+import { categoriasDeTipo, gastosQueRestan, gastadoPorCategoria, teQuedan, mesEmpezado, repartoMes, importeCat } from '../calculos.js';
 import { mesSeleccionado, selectorMes } from '../mes.js';
 import { refrescar } from '../router.js';
 import { abrirAjustes } from '../settings.js';
+import { repartirNomina } from './cobro.js';
 import { formEditar, gastosRecientes, verCategoria, SIN_CATEGORIA } from './gastos.js';
 
-const MES_AJUSTE = '2026-12'; // único mes con el campo "Ajuste" (para cuadrar al empezar)
 const CERCA = 0.8; // a partir de aquí la categoría avisa en naranja
 const VISIBLES = 5; // categorías que se ven sin desplegar
 
 let todas = false; // ¿lista de categorías desplegada?
-
-const conSigno = (cents) => `${cents < 0 ? '−' : ''}${euros(Math.abs(cents))}`;
-const sinCeros = (cents) => conSigno(cents).replace(',00', '');
-const nombreMes = (ym) => mesLabel(ym).split(' ')[0].toLowerCase();
 
 export default {
   id: 'resumen',
@@ -75,14 +71,14 @@ function cifra(cents) {
 
 /* ---------- Te quedan ---------- */
 
-/** Al tocarla se cambian la nómina y lo que se pasa a ahorro e Imagin. */
+/** Al tocarla se reparte la nómina del mes. Si aún no se ha repartido, sale además un botón. */
 function queda(s, ym) {
   const { importe, gastado, queda: resto } = teQuedan(s, ym);
-  const editar = () => formParaGastar(ym);
+  const editar = () => repartirNomina(ym);
 
   if (importe == null) {
     return h('section', { class: 'queda' },
-      h('p', { class: 'queda-vacio' }, 'Pon tu nómina y lo que pasas a ahorro y a Imagin para saber cuánto te queda.'),
+      h('p', { class: 'queda-vacio' }, 'Pon tu nómina y lo que apartas para ahorro y recibos para saber cuánto te queda.'),
       h('button', { class: 'btn btn-primary btn-block', type: 'button', onclick: editar }, 'Poner la nómina'));
   }
 
@@ -94,10 +90,10 @@ function queda(s, ym) {
   const linea = barra('queda', importe > 0 ? gastado / importe : resto < 0 ? 1 : 0, `principal${resto < 0 ? ' mal' : ''}`);
   if (dia) linea.append(h('span', { class: 'marca-hoy', style: `left:${((dia / dias) * 100).toFixed(1)}%` }));
 
-  return h('button', {
+  const cifras = h('button', {
     class: 'queda',
     type: 'button',
-    'aria-label': `Te quedan ${conSigno(resto)} de ${conSigno(importe)}${dia ? `. Día ${dia} de ${dias}` : ''}${alDia != null ? `. ${alDia} € al día` : ''}. Cambiar la nómina`,
+    'aria-label': `Te quedan ${conSigno(resto)} de ${conSigno(importe)}${dia ? `. Día ${dia} de ${dias}` : ''}${alDia != null ? `. ${alDia} € al día` : ''}. Repartir la nómina`,
     onclick: editar,
   },
     h('span', { class: 'queda-titulo' }, 'Te quedan'),
@@ -106,6 +102,8 @@ function queda(s, ym) {
     h('span', { class: 'queda-pie' },
       h('span', null, `de ${sinCeros(importe)}${dia ? ` · día ${dia} de ${dias}` : ''}`),
       alDia != null && h('span', { class: 'queda-dia' }, `${alDia} € al día`)));
+  if (mesEmpezado(s, ym)) return cifras;
+  return [cifras, h('button', { class: 'btn btn-primary btn-block', type: 'button', onclick: editar }, `Repartir la nómina de ${nombreMes(ym)}`)];
 }
 
 /* ---------- Categorías y últimos gastos ---------- */
@@ -165,63 +163,4 @@ function ultimosGastos(s, ym) {
           h('span', { class: 'ultimo-nombre' }, nombre(g)),
           h('span', { class: 'num' }, euros(g.importe))))))
       : h('p', { class: 'empty' }, 'Apunta el primero de este mes con el botón +.'));
-}
-
-/** Nómina, ahorro e Imagin del mes. Los meses siguientes sin datos propios usan los mismos. */
-function formParaGastar(ym) {
-  const { partes } = paraGastar(store.get(), ym);
-  const entrada = (v) => h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0,00', value: v ? centsToInput(v) : '' });
-  const nomina = entrada(partes?.nomina);
-  const ahorro = entrada(partes?.ahorro);
-  const imagin = entrada(partes?.imagin);
-  const conAjuste = ym === MES_AJUSTE;
-  const ajuste = entrada(Math.abs(partes?.ajuste ?? 0));
-  // El teclado numérico del iPhone no tiene el signo menos: se elige aparte.
-  const signo = h('select', { 'aria-label': 'Sumar o restar el ajuste' },
-    h('option', { value: '1' }, 'Sumar'),
-    h('option', { value: '-1', selected: (partes?.ajuste ?? 0) < 0 }, 'Restar'));
-  const total = h('strong', { class: 'num' });
-
-  const leer = (input) => (input.value.trim() === '' ? 0 : parseEuros(input.value));
-  const datos = () => ({
-    nomina: leer(nomina),
-    ahorro: leer(ahorro),
-    imagin: leer(imagin),
-    ajuste: conAjuste ? leer(ajuste) * Number(signo.value) || (Number.isNaN(leer(ajuste)) ? NaN : 0) : 0,
-  });
-  const calcular = () => {
-    const d = datos();
-    const v = d.nomina - d.ahorro - d.imagin + d.ajuste;
-    total.textContent = Number.isNaN(v) ? '—' : conSigno(v);
-  };
-
-  abrirModal(`Para gastar en ${nombreMes(ym)}`, (cerrar) => h('form', {
-    class: 'form',
-    novalidate: true,
-    oninput: calcular,
-    onsubmit: (e) => {
-      e.preventDefault();
-      const d = datos();
-      if (Object.values(d).some(Number.isNaN)) return toast('Importe no válido');
-      if (!d.nomina) return toast('Pon tu nómina');
-      store.update((st) => { st.paraGastar[ym] = d; });
-      cerrar();
-      toast('Guardado');
-    },
-  },
-    campo('Nómina', inputEuro(nomina), 'pg-nomina'),
-    campo('Pasado a ahorro', inputEuro(ahorro), 'pg-ahorro'),
-    campo('Pasado a Imagin', inputEuro(imagin), 'pg-imagin'),
-    conAjuste && [
-      campo('Ajuste (opcional)', inputEuro(ajuste), 'pg-ajuste'),
-      h('div', { class: 'field' }, signo),
-      h('p', { class: 'nota-form' }, 'Por si la cifra no cuadra con tu saldo de ING. Solo cuenta este mes.'),
-    ],
-    h('p', { class: 'modal-text', 'aria-live': 'polite' }, 'Para gastar: ', total),
-    h('p', { class: 'nota-form' }, 'Se copia al mes siguiente hasta que lo cambies.'),
-    h('div', { class: 'form-actions' },
-      h('button', { class: 'btn', type: 'button', onclick: cerrar }, 'Cancelar'),
-      h('button', { class: 'btn btn-primary', type: 'submit' }, 'Guardar'))));
-  calcular();
-  nomina.focus();
 }

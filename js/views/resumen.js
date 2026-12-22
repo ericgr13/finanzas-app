@@ -1,8 +1,9 @@
 import { store } from '../store.js';
 import { euros, pctDe, mesLabel, mesActual } from '../format.js';
 import { h, anadir, dinero, chip } from '../ui.js';
-import { categoriasDeTipo, totalPorTipo, redondeoDelMes, repartoMes, importeCat, gastosDelMes, gastadoPorCategoria, gastadoMes, totalFijos, ahorroDelMes, dineroLibre, provisionMes, quedaMes } from '../calculos.js';
+import { categoriasDeTipo, totalPorTipo, redondeoDelMes, repartoMes, importeCat, gastosDelMes, gastadoPorCategoria, gastadoMes, totalFijos, ahorroDelMes, provisionMes } from '../calculos.js';
 import { mesSeleccionado, selectorMes } from '../mes.js';
+import { tarjetaQueda } from './queda.js';
 
 export default {
   id: 'resumen',
@@ -25,7 +26,7 @@ export default {
     anadir(el,
       selectorMes(),
 
-      tarjetaQueda(s, ym),
+      tarjetaQueda(s, ym, { enlace: true }),
 
       h('section', { class: 'card hero centrado' },
         h('div', { class: 'hero-cifra' }, dinero(rep.nomina, 'grande'), h('span', { class: 'hero-nota' }, 'de nómina')),
@@ -71,41 +72,11 @@ export default {
   },
 };
 
-/** Tarjeta principal: lo que queda del mes. Al tocarla se abren los gastos del mes. */
-function tarjetaQueda(s, ym) {
-  const { nomina, paraGastar, gastado, queda } = quedaMes(s, ym);
-  const titulo = ym === mesActual() ? 'Te quedan este mes' : `Te quedan en ${mesLabel(ym).toLowerCase()}`;
-  const p = paraGastar > 0 ? gastado / paraGastar : gastado > 0 ? 1 : 0;
-  const pasado = queda < 0;
-  const cifra = `${pasado ? '−' : ''}${euros(Math.abs(queda))}`;
-  const de = `${paraGastar < 0 ? '−' : ''}${euros(Math.abs(paraGastar))}`;
-  return h('a', {
-    class: `card hero centrado queda-mes${pasado ? ' estado-error' : ''}`,
-    href: '#gastos',
-    'aria-label': `${titulo}: ${cifra} de ${de} para gastar. Ver los gastos del mes`,
-  },
-    h('span', { class: 'mini-label' }, titulo),
-    h('div', { class: 'hero-cifra' }, pasado
-      ? h('span', { class: 'negativo' }, h('span', { class: 'queda-menos', 'aria-hidden': 'true' }, '−'), dinero(-queda, 'grande'))
-      : dinero(queda, 'grande')),
-    h('div', { class: 'hero-sub' }, nomina > 0 ? `de ${de} para gastar` : 'Pon tu nómina de este mes en Plan'),
-    h('div', { class: 'progreso', 'aria-hidden': 'true' }, h('span', { style: `width:${Math.min(100, p * 100).toFixed(1)}%` })),
-    h('div', { class: 'hero-sub' }, `Gastado: ${euros(gastado)}`));
-}
-
-/** Libre para gastar y provisión de los fijos del mes siguiente. */
+/** Provisión de los fijos del mes siguiente. */
 function tarjetaMes(s, ym) {
-  const dl = dineroLibre(s, ym);
   const pr = provisionMes(s, ym);
   const mesSig = mesLabel(pr.mesSiguiente).split(' ')[0].toLowerCase();
-  const importe = (cents) => (cents < 0
-    ? h('span', { class: 'negativo' }, h('span', { 'aria-hidden': 'true' }, '−'), dinero(-cents, 'medio'))
-    : dinero(cents, 'medio'));
   return h('section', { class: 'card mes-resumen' },
-    h('a', { class: 'mes-resumen-fila', href: '#gastos' },
-      h('span', null, h('span', { class: 'mini-label' }, '💸 Libre para gastar'),
-        h('small', { class: 'muted' }, `Nómina − fijos de ${mesSig} − ahorro − variables`)),
-      importe(dl.libre)),
     h('a', { class: 'mes-resumen-fila', href: '#fijos' },
       h('span', null, h('span', { class: 'mini-label' }, `🧾 Provisión fijos de ${mesSig}`),
         h('small', { class: !pr.recibos ? 'muted' : pr.falta > 0 ? 'mal' : 'bien' },
@@ -116,15 +87,15 @@ function tarjetaMes(s, ym) {
 }
 
 /**
- * Ahorro real del mes (transferencias de tipo Ahorro y Objetivo, menos retiradas)
+ * Ahorro real del mes (transferencias de tipo Ahorro y Objetivo, más ingresos directos a esas cuentas, menos retiradas)
  * frente a lo previsto en el reparto de la nómina (categorías de tipo ahorro).
  */
 function tarjetaAhorro(s, ym, previsto) {
-  const { ahorrado, retirado, neto } = ahorroDelMes(s, ym);
+  const { ahorrado, retirado, ingresado, neto } = ahorroDelMes(s, ym);
   const titulo = ym === mesActual() ? 'Ahorrado este mes' : `Ahorrado en ${mesLabel(ym)}`;
   const p = previsto > 0 ? Math.max(0, neto) / previsto : neto > 0 ? 1 : 0;
   const conseguido = previsto > 0 && neto >= previsto;
-  const vacio = !ahorrado && !retirado;
+  const vacio = !ahorrado && !retirado && !ingresado;
 
   return h('section', { class: `card ahorro-mes${neto < 0 ? ' mal' : conseguido ? ' bien' : ''}` },
     h('div', { class: 'ahorro-mes-cab' },
@@ -143,9 +114,10 @@ function tarjetaAhorro(s, ym, previsto) {
       'aria-valuemax': 100,
       'aria-valuenow': Math.round(Math.min(1, p) * 100),
     }, h('span', { style: `width:${Math.min(100, p * 100).toFixed(1)}%` })),
+    ingresado > 0 && h('p', { class: 'nota-form' }, `Incluye ${euros(ingresado)} de ingresos directos a tus cuentas de ahorro (no salen de la nómina).`),
     retirado > 0 && h('p', { class: 'ahorro-mes-retirado' },
       `⚠️ Retiradas de ahorro: −${euros(retirado)}`,
-      h('small', null, ` (ahorrado ${euros(ahorrado)} − retirado ${euros(retirado)})`)),
+      h('small', null, ` (ahorrado ${euros(ahorrado + ingresado)} − retirado ${euros(retirado)})`)),
     vacio && h('p', { class: 'nota-form' }, 'Haz una transferencia a una cuenta de ahorro u objetivo y aparecerá aquí.'),
     conseguido && h('p', { class: 'ahorro-mes-ok' }, '🎉 Has llegado a lo previsto'));
 }

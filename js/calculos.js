@@ -140,28 +140,61 @@ export function provisionMes(s, ym) {
   };
 }
 
+/** Cuenta de tipo Recibos (p. ej. Imagin), o undefined si no hay. */
+const cuentaTipoRecibos = (s) => s.cuentas.find((c) => c.tipo === 'recibos');
+
 /**
- * Dinero libre para gastar en el mes (según el plan):
- * nómina − fijos (los del mes siguiente, que se apartan con esta nómina) − ahorro previsto − gastos variables ya hechos.
+ * Gastos del mes que se pagan con la nómina de este mes: todos menos los de la cuenta de recibos,
+ * que se pagan con lo que se apartó de la nómina anterior.
  */
-export function dineroLibre(s, ym) {
-  const rep = repartoMes(s, ym);
-  const fijos = totalFijos(repartoMes(s, sumarMes(ym, 1)));
-  const ahorro = totalPorTipo(s, rep, 'ahorro');
-  const variables = sumar(gastosDelMes(s, ym), (g) => g.importe);
-  const disponible = rep.nomina - fijos - ahorro;
-  return { nomina: rep.nomina, fijos, ahorro, variables, disponible, libre: disponible - variables };
+export function gastosDeNomina(s, ym) {
+  const recibos = cuentaTipoRecibos(s);
+  return gastosDelMes(s, ym).filter((g) => g.cuentaId !== recibos?.id);
 }
 
 /**
- * Lo que queda del mes: nómina − ahorro e inversión asignados − fijos de este mes − gastos del mes.
- * (dineroLibre, en cambio, cuenta los fijos del mes siguiente, que se apartan con esta nómina.)
+ * Cuenta de recibos durante un mes:
+ *   apartado = lo que tenía al empezar el mes (+ ingresos que lleguen a ella)
+ *   pagado   = gastos y fijos pagados desde ella
+ *   exceso   = lo pagado por encima de lo apartado: sale de la nómina de este mes
+ *   neto     = transferencias que llegan − las que salen
+ */
+export function recibosDelMes(s, ym) {
+  const recibos = cuentaTipoRecibos(s);
+  if (!recibos) return { recibos: null, apartado: 0, pagado: 0, exceso: 0, neto: 0 };
+  const suma = (lista, campo) => sumar(lista.filter((x) => x[campo] === recibos.id && mesDe(x.fecha) === ym), (x) => x.importe);
+  const apartado = Math.max(0, saldoCuenta(s, recibos.id, null, finDeMes(sumarMes(ym, -1)))) + suma(s.ingresos, 'cuentaId');
+  const pagado = suma(s.gastos, 'cuentaId') + suma(s.pagosFijos, 'cuentaId');
+  return {
+    recibos,
+    apartado,
+    pagado,
+    exceso: Math.max(0, pagado - apartado),
+    neto: suma(s.transferencias, 'destinoId') - suma(s.transferencias, 'origenId'),
+  };
+}
+
+/**
+ * Lo que queda para gastar en el mes (la única cifra de "te quedan" de la app):
+ * nómina − ahorro − fijos del mes siguiente − exceso de recibos − gastos (sin los de la cuenta de recibos).
+ * - ahorro: el real (transferencias menos retiradas) o el previsto en la nómina, el mayor.
+ *   Los ingresos directos a una cuenta de ahorro no restan: no salen de la nómina.
+ * - fijos: los del mes siguiente, que se apartan con esta nómina, o lo ya pasado a la cuenta de recibos si es más
+ *   (los que se pagan desde otra cuenta se suman aparte). Lo pasado para tapar un exceso no se cuenta dos veces.
+ * Los fijos de este mes no restan: se pagaron con la nómina anterior.
  */
 export function quedaMes(s, ym) {
   const rep = repartoMes(s, ym);
-  const paraGastar = rep.nomina - totalPorTipo(s, rep, 'ahorro');
-  const gastado = gastadoMes(s, ym);
-  return { nomina: rep.nomina, paraGastar, gastado, queda: paraGastar - gastado };
+  const mesSiguiente = sumarMes(ym, 1);
+  const ahorro = Math.max(ahorroDelMes(s, ym).deNomina, totalPorTipo(s, rep, 'ahorro'));
+  const { recibos, apartado, pagado, exceso, neto } = recibosDelMes(s, ym);
+  const siguientes = fijosDelMes(s, mesSiguiente);
+  const deRecibos = (x) => !!recibos && x.cuenta?.id === recibos.id;
+  const fijos = Math.max(sumar(siguientes.filter(deRecibos), (x) => x.fijo.importe), neto - exceso)
+    + sumar(siguientes.filter((x) => !deRecibos(x)), (x) => x.fijo.importe);
+  const gastado = sumar(gastosDeNomina(s, ym), (g) => g.importe);
+  const paraGastar = rep.nomina - ahorro - fijos - exceso;
+  return { nomina: rep.nomina, mesSiguiente, ahorro, fijos, recibos, apartado, pagado, exceso, gastado, paraGastar, queda: paraGastar - gastado };
 }
 
 /*
@@ -188,7 +221,10 @@ export function tipoTransferencia(origen, destino) {
 
 export const transferenciasDelMes = (s, ym) => s.transferencias.filter((t) => mesDe(t.fecha) === ym);
 
-/** Ahorro real del mes: { ahorrado (ahorro + objetivo), retirado, neto }. */
+/**
+ * Ahorro real del mes: { ahorrado (transferencias a ahorro y objetivo), retirado,
+ * ingresado (ingresos directos a esas cuentas: promociones, intereses…), deNomina (sin ingresos), neto }.
+ */
 export function ahorroDelMes(s, ym) {
   const porId = new Map(s.cuentas.map((c) => [c.id, c]));
   let ahorrado = 0;
@@ -198,7 +234,11 @@ export function ahorroDelMes(s, ym) {
     if (efecto > 0) ahorrado += t.importe;
     else if (efecto < 0) retirado += t.importe;
   }
-  return { ahorrado, retirado, neto: ahorrado - retirado };
+  const ingresado = sumar(
+    s.ingresos.filter((i) => mesDe(i.fecha) === ym && ['ahorro', 'objetivo'].includes(porId.get(i.cuentaId)?.tipo)),
+    (i) => i.importe,
+  );
+  return { ahorrado, retirado, ingresado, deNomina: ahorrado - retirado, neto: ahorrado + ingresado - retirado };
 }
 
 /** Meses de diferencia: '2026-12' → '2027-03' = 3 */

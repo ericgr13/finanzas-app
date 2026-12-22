@@ -6,7 +6,8 @@ import { mesSeleccionado, selectorMes, irAMes } from '../mes.js';
 import { refrescar } from '../router.js';
 import { filaTransferencia, formTransferencia } from './transferencias.js';
 import { ponerRegla } from '../atajo.js';
-import { calcularRedondeo, categoriasDeTipo, gastosDelMes, gastadoPorCategoria, redondeoDelMes, mesDe, sumar, repartoMes, importeCat, totalPorTipo, totalFijos, gastadoMes, gastadoHastaDia, dineroLibre } from '../calculos.js';
+import { tarjetaQueda } from './queda.js';
+import { calcularRedondeo, categoriasDeTipo, gastosDelMes, gastadoPorCategoria, redondeoDelMes, mesDe, sumar, repartoMes, importeCat, totalPorTipo, totalFijos, gastadoMes, gastadoHastaDia, quedaMes, gastosDeNomina } from '../calculos.js';
 
 // Filtro de la lista de movimientos (se mantiene al cambiar de mes o de apartado).
 const FILTROS = { todos: 'Todos', gastos: 'Gastos', ingresos: 'Ingresos', transferencias: 'Transferencias' };
@@ -36,7 +37,7 @@ export default {
     anadir(el,
       selectorMes(),
 
-      cabecera(s, mes, delMes),
+      tarjetaQueda(s, mes, { extra: ritmo(mes, Math.max(0, quedaMes(s, mes).paraGastar), gastosDeNomina(s, mes)) }),
 
       porRevisar(s, porId, cuentas),
 
@@ -61,27 +62,6 @@ export default {
     );
   },
 };
-
-/**
- * Dinero libre para gastar: nómina − fijos (provisión del mes siguiente) − ahorro previsto − variables.
- * Debajo, el ritmo de gasto frente a lo disponible.
- */
-function cabecera(s, mes, gastos) {
-  const dl = dineroLibre(s, mes);
-  const mesSig = mesLabel(sumarMes(mes, 1)).split(' ')[0].toLowerCase();
-  return h('section', { class: `card hero centrado${dl.libre < 0 ? ' estado-error' : ''}` },
-    h('span', { class: 'mini-label' }, 'Libre para gastar'),
-    h('div', { class: 'hero-cifra' },
-      dinero(Math.abs(dl.libre), 'grande'),
-      h('span', { class: 'hero-nota' }, dl.libre < 0 ? 'de más' : 'te quedan')),
-    h('div', { class: 'hero-sub' }, `de ${euros(dl.disponible)} disponibles este mes`),
-    h('div', { class: 'metricas metricas-4' },
-      h('div', { class: 'metrica' }, h('span', null, 'Nómina'), dinero(dl.nomina)),
-      h('div', { class: 'metrica' }, h('span', null, `Fijos ${mesSig}`), dinero(dl.fijos)),
-      h('div', { class: 'metrica' }, h('span', null, 'Ahorro'), dinero(dl.ahorro)),
-      h('div', { class: 'metrica' }, h('span', null, 'Variables'), dinero(dl.variables))),
-    ritmo(mes, Math.max(0, dl.disponible), gastos));
-}
 
 /**
  * Línea del gasto variable acumulado frente al ritmo ideal

@@ -817,6 +817,9 @@ button.objetivo:active { opacity: 0.75; }
 .queda-mes .dinero.grande, .queda-menos { font-size: 3.2rem; font-weight: 800; line-height: 1.1; }
 .queda-mes.estado-error .progreso > span { background: var(--danger); }
 
+.queda-detalle { font-size: 0.8rem; }
+.queda-aviso { font-size: 0.82rem; font-weight: 700; color: var(--danger); }
+
 /* Inicio: ahorrado este mes */
 .ahorro-mes { display: flex; flex-direction: column; gap: 8px; }
 .ahorro-mes-cab { display: flex; justify-content: space-between; align-items: center; }
@@ -843,8 +846,6 @@ button.objetivo:active { opacity: 0.75; }
 .cobertura-nota { font-size: 0.85rem; font-weight: 700; }
 .cobertura-nota.bien { color: var(--ok); }
 .cobertura-nota.mal { color: var(--danger); }
-.metricas-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
-.metricas-4 .metrica > span:first-child { font-size: 0.62rem; letter-spacing: 0.03em; }
 
 /* Inicio: libre para gastar y provisión */
 .mes-resumen { display: flex; flex-direction: column; padding-top: 6px; padding-bottom: 6px; }

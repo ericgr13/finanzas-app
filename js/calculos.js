@@ -330,8 +330,14 @@ function aportado(s, ym) {
 /** Lo que ha salido de ING en un mes: gastos (menos lo ya cobrado) + sus redondeos. */
 const salidoDeING = (s, ym) => sumar(gastosQueRestan(s, ym), (g) => salidoDeCuenta(g) + (g.redondeo || 0));
 
+/** Ingresos extra del mes que se pueden gastar: solo los que entran en ING. */
+export function ingresosParaGastar(s, ym) {
+  const id = cuentaDiaria(s)?.id;
+  return sumar(s.ingresos.filter((i) => i.cuentaId === id && mesDe(i.fecha) === ym), (i) => i.importe);
+}
+
 /**
- * Te quedan = para gastar − lo que ha salido de ING: { importe, sobro, gastado, queda }.
+ * Te quedan = para gastar + ingresos a ING − lo que ha salido de ING: { importe, sobro, ingresos, gastado, queda }.
  * importe (para gastar) = lo que aporta la nómina del mes + sobro, que es "Te quedan" del mes anterior.
  * Se calcula siempre desde el primer mes empezado, que no arrastra nada: así, si cambia un mes, cambian los siguientes.
  * Antes de ese mes, o si no hay ninguno: importe null.
@@ -340,14 +346,16 @@ export function teQuedan(s, ym) {
   const primero = Object.keys(s.paraGastar).sort()[0];
   if (!primero || ym < primero) {
     const gastado = salidoDeING(s, ym);
-    return { importe: null, sobro: 0, gastado, queda: -gastado };
+    const ingresos = ingresosParaGastar(s, ym);
+    return { importe: null, sobro: 0, ingresos, gastado, queda: ingresos - gastado };
   }
   let r = { queda: 0 };
   for (let m = primero; m <= ym; m = sumarMes(m, 1)) {
     const sobro = r.queda;
     const importe = aportado(s, m) + sobro;
+    const ingresos = ingresosParaGastar(s, m);
     const gastado = salidoDeING(s, m);
-    r = { importe, sobro, gastado, queda: importe - gastado };
+    r = { importe, sobro, ingresos, gastado, queda: importe + ingresos - gastado };
   }
   return r;
 }

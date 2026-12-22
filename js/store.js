@@ -30,7 +30,7 @@ const cuentaING = () => ({ id: CUENTA_ING, nombre: 'ING', emoji: '🏦', tipo: '
  *               (devuelven: lo que me devuelven de un gasto compartido; cobrado: ya me lo han pagado todo;
  *               cobradoImporte: lo que me han pagado hasta ahora, si es solo una parte)
  *               (auto: apuntado por el atajo de Apple Pay, id 'ap_<n.º en la bandeja>'; revisar: comercio sin categoría reconocida)
- *   ingresos:   [{ id, fecha: 'AAAA-MM-DD', importe, cuentaId, nota }]   (dinero que entra en una cuenta)
+ *   ingresos:   [{ id, fecha: 'AAAA-MM-DD', importe, cuentaId, nota }]   (dinero extra que entra en una cuenta; en "Te quedan" suman los de ING)
  *   transferencias: [{ id, fecha: 'AAAA-MM-DD', importe, origenId, destinoId, concepto }]   (el tipo se calcula)
  *   pagosFijos: [{ id, fijoId, nombre, mes: 'AAAA-MM', fecha: 'AAAA-MM-DD', importe, cuentaId }]   (fijo marcado como pagado: resta de esa cuenta)
  *   objetivos:  [{ id, nombre, objetivo, limite: 'AAAA-MM', categoriaId, inicial, desde: 'AAAA-MM' }],
@@ -38,7 +38,7 @@ const cuentaING = () => ({ id: CUENTA_ING, nombre: 'ING', emoji: '🏦', tipo: '
  *   atajo:      { reglas: [{ id, palabra, categoriaId }], tarjetas: [{ id, texto, cuentaId }] }   (pagos con Apple Pay)
  * }
  * Un mes sin datos propios en `meses` usa los del último mes anterior que tenga. En `paraGastar`, no.
- * No se muestran, pero se conservan: nomina, fijos, ingresos, transferencias, pagosFijos, objetivos,
+ * No se muestran, pero se conservan: nomina, fijos, transferencias, pagosFijos, objetivos,
  * categorías de ahorro, saldo inicial de las cuentas y diaCobro.
  */
 const vacio = () => ({

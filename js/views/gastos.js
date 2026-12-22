@@ -17,14 +17,14 @@ let busqueda = null; // texto de la lupa; null: cerrada
 const MAX_RESULTADOS = 100;
 let vistaAnterior = null;
 
-/** Abre Gastos enseñando solo una categoría. */
+/** Abre Movimientos enseñando solo una categoría. */
 export function verCategoria(id) {
   filtro = id;
   busqueda = null;
   location.hash = '#gastos';
 }
 
-// Al salir de Gastos se quitan el filtro y la búsqueda.
+// Al salir de Movimientos se quitan el filtro y la búsqueda.
 alCambiarVista((v) => {
   if (vistaAnterior === 'gastos' && v.id !== 'gastos') filtro = busqueda = null;
   vistaAnterior = v.id;
@@ -33,9 +33,13 @@ alCambiarVista((v) => {
 /** Gastos de un mes, los más recientes primero (a igual fecha, el último añadido arriba). */
 export const gastosRecientes = (s, ym) => gastosDelMes(s, ym).reverse().sort((a, b) => b.fecha.localeCompare(a.fecha));
 
+/** Une gastos e ingresos, los más recientes primero (en el mismo día, primero los ingresos). */
+const mezclar = (gastos, ingresos) =>
+  [...[...ingresos].reverse().map((i) => ({ ...i, ingreso: true })), ...gastos].sort((a, b) => b.fecha.localeCompare(a.fecha));
+
 export default {
   id: 'gastos',
-  titulo: 'Gastos',
+  titulo: 'Movimientos',
   render(el) {
     const s = store.get();
     const mes = mesSeleccionado();
@@ -45,7 +49,7 @@ export default {
     cuentas.delete(cuentaDiaria(s)?.id); // solo se marca lo que no sale de ING
 
     const cabecera = h('header', { class: 'cabecera' },
-      h('h1', null, 'Gastos'),
+      h('h1', null, 'Movimientos'),
       h('div', { class: 'cabecera-acciones' },
         h('button', { class: 'cab-btn', type: 'button', 'aria-label': 'Buscar', 'aria-expanded': busqueda != null ? 'true' : 'false', onclick: alternarBusqueda }, icono('lupa')),
         busqueda == null && selectorMes())); // la lupa busca en todos los meses
@@ -64,7 +68,7 @@ export default {
         h('button', { class: 'filtro', type: 'button', 'aria-label': `Quitar el filtro ${nombre}`, onclick: () => { filtro = null; refrescar(); } },
           nombre, icono('cerrar')),
         lista.length
-          ? listaGastos(lista, porId, cuentas)
+          ? listaMovimientos(lista, porId, cuentas)
           : h('p', { class: 'empty' }, `Aún no hay gastos de ${nombre} este mes.`));
       return;
     }
@@ -73,7 +77,7 @@ export default {
       cabecera,
       teDeben(s, porId),
       porRevisar(s, porId, cuentas),
-      listaGastos(delMes, porId, cuentas));
+      listaMovimientos(mezclar(delMes, s.ingresos.filter((i) => mesDe(i.fecha) === mes)), porId, cuentas));
   },
 };
 
@@ -136,7 +140,7 @@ function alternarBusqueda() {
   document.getElementById('buscar-gasto')?.focus();
 }
 
-/** Busca por concepto o categoría en los gastos de todos los meses. */
+/** Busca por concepto o categoría en los gastos e ingresos de todos los meses. */
 function buscador(s, porId, cuentas) {
   const resultados = h('div', { 'aria-live': 'polite' });
   const campoTexto = h('input', {
@@ -151,15 +155,15 @@ function buscador(s, porId, cuentas) {
   function pintar() {
     const q = normalizar(busqueda);
     if (!q) return resultados.replaceChildren();
-    const lista = s.gastos
-      .filter((g) => normalizar(g.nota).includes(q) || normalizar(porId.get(g.categoriaId)?.nombre ?? 'Sin categoría').includes(q))
-      .reverse()
-      .sort((a, b) => b.fecha.localeCompare(a.fecha));
+    const coincide = (x, tipo) => normalizar(x.nota).includes(q) || normalizar(tipo).includes(q);
+    const lista = mezclar(
+      s.gastos.filter((g) => coincide(g, porId.get(g.categoriaId)?.nombre ?? 'Sin categoría')).reverse(),
+      s.ingresos.filter((i) => coincide(i, 'Ingreso')));
     resultados.replaceChildren(...[
       lista.length > MAX_RESULTADOS && h('p', { class: 'empty' }, `Hay ${lista.length}. Estos son los ${MAX_RESULTADOS} más recientes.`),
       lista.length
-        ? listaGastos(lista.slice(0, MAX_RESULTADOS), porId, cuentas, fechaCompleta)
-        : h('p', { class: 'empty' }, `Ningún gasto con «${busqueda.trim()}».`),
+        ? listaMovimientos(lista.slice(0, MAX_RESULTADOS), porId, cuentas, fechaCompleta)
+        : h('p', { class: 'empty' }, `Nada con «${busqueda.trim()}».`),
     ].filter(Boolean));
   }
   pintar();
@@ -169,23 +173,28 @@ function buscador(s, porId, cuentas) {
 /** "Hoy", "Ayer", "Lunes, 18 de enero" y, si es de otro año, también el año. */
 const fechaCompleta = (iso) => etiquetaDia(iso) + (iso.slice(0, 4) === hoyISO().slice(0, 4) || etiquetaDia(iso) === 'Ayer' ? '' : ` de ${iso.slice(0, 4)}`);
 
-/** Gastos agrupados por día (más recientes primero), con el total de cada día contando solo mi parte. */
-function listaGastos(gastos, porId, cuentas, etiqueta = diaDelMes) {
-  if (!gastos.length) {
+/** Movimientos agrupados por día (más recientes primero). El total de cada día cuenta solo los gastos, y de ellos mi parte. */
+function listaMovimientos(movimientos, porId, cuentas, etiqueta = diaDelMes) {
+  if (!movimientos.length) {
     return h('button', { class: 'vacio-accion', type: 'button', onclick: () => formGasto() },
-      h('strong', null, 'Aún no hay gastos este mes'),
+      h('strong', null, 'Aún no hay movimientos este mes'),
       h('span', null, 'Apunta aquí lo que vayas gastando: compra, comidas fuera, gasolina…'));
   }
   const grupos = new Map();
-  for (const g of gastos) {
+  for (const g of movimientos) {
     if (!grupos.has(g.fecha)) grupos.set(g.fecha, []);
     grupos.get(g.fecha).push(g);
   }
   return h('section', { class: 'lista-dias' },
-    [...grupos].map(([fecha, lista]) => [
-      h('div', { class: 'dia' }, h('h2', null, etiqueta(fecha)), h('span', { class: 'num' }, euros(sumar(lista, miParte)))),
-      h('ul', { class: 'list' }, lista.map((g) => filaGasto(g, porId.get(g.categoriaId), cuentas.get(g.cuentaId)))),
-    ]));
+    [...grupos].map(([fecha, lista]) => {
+      const gastos = lista.filter((x) => !x.ingreso);
+      return [
+        h('div', { class: 'dia' }, h('h2', null, etiqueta(fecha)), gastos.length > 0 && h('span', { class: 'num' }, euros(sumar(gastos, miParte)))),
+        h('ul', { class: 'list' }, lista.map((x) => (x.ingreso
+          ? filaIngreso(x, cuentas.get(x.cuentaId))
+          : filaGasto(x, porId.get(x.categoriaId), cuentas.get(x.cuentaId))))),
+      ];
+    }));
 }
 
 /** Gastos de Apple Pay sin categoría reconocida (de cualquier mes). Se tocan para elegirla. */
@@ -218,7 +227,18 @@ function filaGasto(g, cat, cuenta, conFecha = false) {
     h('button', { class: 'row-main', type: 'button', 'aria-label': `Editar ${g.nota || cat?.nombre || 'gasto'}, ${euros(g.importe)}`, onclick: () => formEditar(g) }, info));
 }
 
-/* ---------- Añadir y editar un gasto ---------- */
+function filaIngreso(i, cuenta) {
+  const sub = [i.nota && 'Ingreso', cuenta && `${cuenta.nombre}, no suma`].filter(Boolean).join(' · ');
+  return h('li', { class: 'row' },
+    h('button', { class: 'row-main', type: 'button', 'aria-label': `Editar ingreso ${i.nota}, ${euros(i.importe)}`, onclick: () => hojaMovimiento({ i }) },
+      icono('entrada', 'ico-cat'),
+      h('span', { class: 'row-info' },
+        h('span', { class: 'row-title' }, i.nota || 'Ingreso'),
+        sub && h('span', { class: 'row-sub' }, sub)),
+      h('span', { class: 'row-end num' }, `+${euros(i.importe)}`)));
+}
+
+/* ---------- Añadir y editar un gasto o un ingreso ---------- */
 
 const DIAS_DE_USO = 60; // para ordenar las categorías por las que más se usan
 const EN_CUADRICULA = 8; // si hay más, la última casilla es "Más"
@@ -253,26 +273,38 @@ function origenes(s) {
   ];
 }
 
-export const formGasto = () => hojaGasto();
-export const formEditar = (g) => hojaGasto(g);
+/** Cuentas donde puede entrar un ingreso, ING la primera, y para qué sirve el dinero en cada una. */
+function destinos(s) {
+  const diaria = cuentaDiaria(s);
+  const uso = { diario: 'no suma', recibos: 'recibos', ahorro: 'ahorro', objetivo: 'objetivo' };
+  return [diaria, ...s.cuentas.filter((c) => c !== diaria)].filter(Boolean)
+    .map((c) => ({ id: c.id, nombre: c.nombre, uso: c === diaria ? 'para gastar' : uso[c.tipo] }));
+}
 
-/** Hoja para añadir un gasto o, si se le pasa uno, editarlo o borrarlo. */
-function hojaGasto(g = null) {
+export const formGasto = () => hojaMovimiento();
+export const formEditar = (g) => hojaMovimiento({ g });
+
+/** Hoja para añadir un gasto o un ingreso o, si se le pasa uno (g: gasto, i: ingreso), editarlo o borrarlo. */
+function hojaMovimiento({ g = null, i = null } = {}) {
+  const original = g ?? i;
+  let esIngreso = !!i;
   const s = store.get();
   const categorias = categoriasPorUso(s);
   const actual = g && s.categorias.find((c) => c.id === g.categoriaId);
   // Si su categoría es de otro tipo, se puede dejar como está.
   if (actual && !categorias.includes(actual)) categorias.unshift(actual);
-  if (!categorias.length) return toast('Primero crea una categoría en Ajustes');
+  if (!i && !categorias.length) return toast('Primero crea una categoría en Ajustes');
 
   const mes = mesSeleccionado();
-  const mesInicial = g && mesDe(g.fecha); // g cambia al guardar
+  const mesInicial = original && mesDe(original.fecha); // g cambia al guardar
   // La fecha elegida se mantiene para el siguiente gasto.
-  let fecha = g?.fecha ?? ultimaFecha ?? (mes === mesActual() ? hoyISO() : `${mes}-01`);
-  let texto = g ? centsToInput(g.importe) : '';
+  let fecha = original?.fecha ?? ultimaFecha ?? (mes === mesActual() ? hoyISO() : `${mes}-01`);
+  let texto = original ? centsToInput(original.importe) : '';
   let categoriaId = g ? actual?.id ?? null : categorias.some((c) => c.id === ultimaCategoria) ? ultimaCategoria : null;
   const opciones = origenes(s);
   let origen = Math.max(0, g ? opciones.findIndex((o) => o.cuentaId === g.cuentaId && (!s.ajustes.redondeoING || o.ing === !!g.ing)) : 0);
+  const cuentasDestino = destinos(s);
+  let destinoId = i?.cuentaId ?? cuentasDestino[0]?.id;
   let reparto = repartoDe(g);
   let desplegadas = false;
 
@@ -283,9 +315,9 @@ function hojaGasto(g = null) {
   const cifra = h('p', { class: 'hoja-cifra', 'aria-live': 'polite' });
   const concepto = h('input', {
     type: 'text', class: 'hoja-concepto', id: 'gasto-concepto', maxlength: 80, autocomplete: 'off', enterkeyhint: 'done',
-    placeholder: 'Añadir concepto', 'aria-label': 'Concepto', value: g?.nota ?? '',
+    placeholder: 'Añadir concepto', 'aria-label': 'Concepto', value: original?.nota ?? '',
   });
-  const cuadricula = h('div', { class: 'hoja-categorias', role: 'group', 'aria-label': 'Categoría' });
+  const cuadricula = h('div', { class: 'hoja-categorias solo-gasto', role: 'group', 'aria-label': 'Categoría' });
   const origenTexto = h('span');
   const origenSelect = h('select', {
     'aria-label': 'De dónde sale',
@@ -293,7 +325,11 @@ function hojaGasto(g = null) {
   }, opciones.map((o, i) => h('option', { value: String(i), selected: i === origen }, o.texto)));
   const dividirTexto = h('span');
   const btnGuardar = h('button', { class: 'btn btn-primary', type: 'button', onclick: () => guardar(false) }, 'Guardar');
-  const btnOtro = !g && h('button', { class: 'btn', type: 'button', 'data-nativo': true, onclick: () => guardar(true) }, 'Guardar y otro');
+  const btnOtro = !original && h('button', { class: 'btn solo-gasto', type: 'button', 'data-nativo': true, onclick: () => guardar(true) }, 'Guardar y otro');
+
+  const botonesTipo = [false, true].map((v) => h('button', { type: 'button', onclick: () => { esIngreso = v; pintar(); } }, v ? 'Ingreso' : 'Gasto'));
+  const botonesDestino = cuentasDestino.map((c) => h('button', { type: 'button', onclick: () => { destinoId = c.id; pintar(); } },
+    h('span', null, c.nombre), h('small', null, c.uso)));
 
   // Apple Pay: recordar la categoría para ese comercio
   const recordar = h('input', { type: 'checkbox', checked: !!g?.revisar, onchange: () => { palabra.hidden = !recordar.checked; } });
@@ -304,16 +340,19 @@ function hojaGasto(g = null) {
   function pintar() {
     const [entero = '', decimales] = texto.split(',');
     const visible = (entero || '0').replace(/\B(?=(\d{3})+$)/g, '.') + (decimales != null ? `,${decimales}` : '');
-    cifra.replaceChildren(visible, h('small', null, ' €'));
+    cifra.replaceChildren(esIngreso ? `+${visible}` : visible, h('small', null, ' €'));
     cifra.classList.toggle('vacia', !texto);
     cifra.classList.toggle('larga', visible.length > 7);
+    cuerpo.classList.toggle('es-ingreso', esIngreso);
+    botonesTipo.forEach((b, n) => b.setAttribute('aria-pressed', esIngreso === !!n ? 'true' : 'false'));
+    botonesDestino.forEach((b, n) => b.setAttribute('aria-pressed', cuentasDestino[n].id === destinoId ? 'true' : 'false'));
 
     const resto = teQuedan(store.get(), mesDe(fecha));
     quedan.textContent = resto.importe == null ? '' : `Te quedan ${resto.queda < 0 ? '−' : ''}${euros(Math.abs(resto.queda))}`;
     origenTexto.textContent = opciones[origen]?.texto ?? '';
     if (reparto.personas > 1) reparto.devuelven = importe() - parteIgual(importe(), reparto.personas);
     dividirTexto.textContent = reparto.devuelven > 0 && importe() >= reparto.devuelven ? `Tu parte ${euros(importe() - reparto.devuelven)}` : 'Dividir';
-    const listo = importe() > 0 && categoriaId != null;
+    const listo = importe() > 0 && (esIngreso ? destinoId != null : categoriaId != null);
     btnGuardar.disabled = !listo;
     if (btnOtro) btnOtro.disabled = !listo;
     for (const b of cuadricula.children) if (b.dataset.id) b.setAttribute('aria-pressed', b.dataset.id === categoriaId ? 'true' : 'false');
@@ -362,7 +401,25 @@ function hojaGasto(g = null) {
 
   let cerrarHoja;
 
+  function guardarIngreso() {
+    const imp = importe();
+    if (!(imp > 0) || destinoId == null) return;
+    const datos = { fecha, importe: imp, cuentaId: destinoId, nota: concepto.value.trim() };
+    let existe = true;
+    store.update((st) => {
+      if (!i) return st.ingresos.push({ id: uid('i'), ...datos });
+      const x = st.ingresos.find((y) => y.id === i.id);
+      if (x) Object.assign(x, datos);
+      else existe = false;
+    });
+    cerrarHoja();
+    if (!existe) return toast('Este ingreso ya no existe');
+    if (mesDe(fecha) !== (mesInicial ?? mesSeleccionado())) irAMes(mesDe(fecha));
+    toast(i ? 'Guardado' : 'Ingreso añadido');
+  }
+
   function guardar(otro) {
+    if (esIngreso) return guardarIngreso();
     const imp = importe();
     if (!(imp > 0) || categoriaId == null) return;
     const { devuelven } = reparto;
@@ -439,14 +496,15 @@ function hojaGasto(g = null) {
   }
 
   const cuerpo = h('div', { class: `hoja${g?.auto ? ' con-comercio' : ''}` },
-    !g && h('div', { class: 'hoja-tipo', role: 'group', 'aria-label': 'Tipo' },
-      h('button', { type: 'button', 'aria-pressed': 'true' }, 'Gasto'),
-      h('button', { type: 'button', 'aria-pressed': 'false', disabled: true }, 'Ingreso')),
+    !original && h('div', { class: 'hoja-tipo', role: 'group', 'aria-label': 'Tipo' }, botonesTipo),
     cifra,
     concepto,
     cuadricula,
-    selectorDia(fecha, (iso) => { fecha = iso; if (!g) ultimaFecha = iso; pintar(); }),
-    h('div', { class: 'hoja-opciones' },
+    selectorDia(fecha, (iso) => { fecha = iso; if (!original) ultimaFecha = iso; pintar(); }),
+    h('div', { class: 'hoja-destino solo-ingreso' },
+      h('p', { id: 'hoja-destino' }, 'Entra en'),
+      h('div', { role: 'group', 'aria-labelledby': 'hoja-destino' }, botonesDestino)),
+    h('div', { class: 'hoja-opciones solo-gasto' },
       h('label', { class: 'hoja-origen' }, origenTexto, icono('abajo'), origenSelect),
       h('button', { class: 'hoja-dividir', type: 'button', 'data-nativo': true, onclick: dividir }, icono('personas'), dividirTexto)),
     g?.auto && h('div', { class: 'hoja-recordar' },
@@ -455,18 +513,20 @@ function hojaGasto(g = null) {
       ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', 'borrar'].map((t) =>
         h('button', { type: 'button', 'aria-label': t === ',' ? 'Coma' : t === 'borrar' ? 'Borrar cifra' : t, onclick: () => pulsar(t) },
           t === 'borrar' ? icono('retroceso') : t))),
+    h('p', { class: 'hoja-nota solo-ingreso' }, 'Si te devuelven parte de un gasto, márcalo en ese gasto con «Dividir», no aquí.'),
     h('div', { class: 'hoja-botones' },
-      g ? h('button', { class: 'btn btn-danger', type: 'button', 'data-nativo': true, onclick: () => { cerrarHoja(); borrarGasto(g); } }, 'Borrar') : btnOtro,
+      original ? h('button', { class: 'btn btn-danger', type: 'button', 'data-nativo': true, onclick: () => { cerrarHoja(); borrar(i ? 'ingresos' : 'gastos', original.id); } }, 'Borrar') : btnOtro,
       btnGuardar));
 
   pintarCategorias();
   pintar();
   document.addEventListener('keydown', alTeclear);
-  cerrarHoja = abrirModal(g ? 'Editar gasto' : 'Añadir gasto', cuerpo, {
+  cerrarHoja = abrirModal(i ? 'Editar ingreso' : g ? 'Editar gasto' : 'Añadir gasto o ingreso', cuerpo, {
     cabecera: (cerrar) => h('div', { class: 'hoja-cabecera' },
       h('button', { type: 'button', 'data-nativo': true, onclick: cerrar }, 'Cancelar'), quedan),
     alCerrar: () => document.removeEventListener('keydown', alTeclear),
   });
+  if (i) botonesDestino.find((b) => b.getAttribute('aria-pressed') === 'true')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 /* ---------- Dividir ---------- */
@@ -598,15 +658,15 @@ function formDividir({ importe, reparto, titulo, categoria, fecha, boton, alGuar
   { cabecera: (cerrar) => h('div', { class: 'hoja-cabecera' }, h('button', { type: 'button', onclick: cerrar }, 'Cancelar')) });
 }
 
-/** Borra sin preguntar, con 5 segundos para deshacerlo. */
-function borrarGasto(g) {
-  const i = store.get().gastos.findIndex((x) => x.id === g.id);
-  if (i < 0) return toast('Este gasto ya no existe');
-  const copia = structuredClone(store.get().gastos[i]);
-  store.update((st) => { st.gastos = st.gastos.filter((x) => x.id !== g.id); });
+/** Borra sin preguntar un gasto o un ingreso (campo: 'gastos' | 'ingresos'), con 5 segundos para deshacerlo. */
+function borrar(campo, id) {
+  const pos = store.get()[campo].findIndex((x) => x.id === id);
+  if (pos < 0) return toast('Ya estaba borrado');
+  const copia = structuredClone(store.get()[campo][pos]);
+  store.update((st) => { st[campo] = st[campo].filter((x) => x.id !== id); });
   toast(`Borrado: ${euros(copia.importe)}`, 5000, {
     texto: 'Deshacer',
-    alPulsar: () => store.update((st) => { if (!st.gastos.some((x) => x.id === copia.id)) st.gastos.splice(i, 0, copia); }),
+    alPulsar: () => store.update((st) => { if (!st[campo].some((x) => x.id === copia.id)) st[campo].splice(pos, 0, copia); }),
   });
 }
 
@@ -679,5 +739,5 @@ export function selectorDia(inicial, alCambiar) {
   }
 
   pintar();
-  return h('div', { class: 'dias', role: 'radiogroup', 'aria-label': 'Fecha del gasto' }, botones, otro);
+  return h('div', { class: 'dias', role: 'radiogroup', 'aria-label': 'Fecha' }, botones, otro);
 }

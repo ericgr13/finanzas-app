@@ -73,7 +73,7 @@ function cifra(cents) {
 
 /** Al tocarla se reparte la nómina del mes. Si aún no se ha repartido, sale además un botón. */
 function queda(s, ym) {
-  const { importe, gastado, queda: resto } = teQuedan(s, ym);
+  const { importe, ingresos, gastado, queda: resto } = teQuedan(s, ym);
   const editar = () => repartirNomina(ym);
 
   if (importe == null) {
@@ -87,13 +87,13 @@ function queda(s, ym) {
   const dias = new Date(anio, mes, 0).getDate();
   const dia = ym === mesActual() ? Number(hoy.slice(8)) : 0; // la marca y el "al día", solo en el mes en curso
   const alDia = dia && resto > 0 ? Math.floor(resto / (dias - dia + 1) / 100) : null;
-  const linea = barra('queda', importe > 0 ? gastado / importe : resto < 0 ? 1 : 0, `principal${resto < 0 ? ' mal' : ''}`);
+  const linea = barra('queda', importe + ingresos > 0 ? gastado / (importe + ingresos) : resto < 0 ? 1 : 0, `principal${resto < 0 ? ' mal' : ''}`);
   if (dia) linea.append(h('span', { class: 'marca-hoy', style: `left:${((dia / dias) * 100).toFixed(1)}%` }));
 
   const cifras = h('button', {
     class: 'queda',
     type: 'button',
-    'aria-label': `Te quedan ${conSigno(resto)} de ${conSigno(importe)}${dia ? `. Día ${dia} de ${dias}` : ''}${alDia != null ? `. ${alDia} € al día` : ''}. Repartir la nómina`,
+    'aria-label': `Te quedan ${conSigno(resto)} de ${conSigno(importe)}${ingresos ? ` más ${euros(ingresos)} de ingresos` : ''}${dia ? `. Día ${dia} de ${dias}` : ''}${alDia != null ? `. ${alDia} € al día` : ''}. Repartir la nómina`,
     onclick: editar,
   },
     h('span', { class: 'queda-titulo' }, 'Te quedan'),
@@ -101,7 +101,8 @@ function queda(s, ym) {
     linea,
     h('span', { class: 'queda-pie' },
       h('span', null, `de ${sinCeros(importe)}${dia ? ` · día ${dia} de ${dias}` : ''}`),
-      alDia != null && h('span', { class: 'queda-dia' }, `${alDia} € al día`)));
+      alDia != null && h('span', { class: 'queda-dia' }, `${alDia} € al día`)),
+    ingresos > 0 && h('span', { class: 'queda-ingresos' }, `+${sinCeros(ingresos)} de ingresos`));
   if (mesEmpezado(s, ym)) return cifras;
   return [cifras, h('button', { class: 'btn btn-primary btn-block', type: 'button', onclick: editar }, `Repartir la nómina de ${nombreMes(ym)}`)];
 }

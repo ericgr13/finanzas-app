@@ -638,7 +638,7 @@ button.objetivo:active { opacity: 0.75; }
 .hoja-tipo button { position: relative; height: calc(36px + var(--s) * 0.03); padding: 0; border: 0; border-radius: 12px; background: none; color: var(--barra-categoria); font-weight: 500; }
 .hoja-tipo button::after { content: ""; position: absolute; inset: -4px 0; }
 .hoja-tipo button[aria-pressed="true"] { background: var(--text); color: var(--bg); font-weight: 600; }
-.hoja-tipo button:disabled { opacity: 0.5; cursor: default; }
+.hoja.es-ingreso .solo-gasto, .hoja:not(.es-ingreso) .solo-ingreso { display: none; }
 
 .hoja-cifra { margin-top: calc(var(--s) * 0.07); text-align: center; font-size: calc(44px + var(--s) * 0.156); line-height: calc(48px + var(--s) * 0.156); font-weight: 500; letter-spacing: -0.04em; white-space: nowrap; }
 .hoja-cifra small { font-size: 0.5em; color: var(--muted); }
@@ -667,6 +667,18 @@ button.objetivo:active { opacity: 0.75; }
 .hoja-origen:focus-within { border-radius: 8px; outline: 2px solid var(--primary); outline-offset: 2px; }
 .hoja-dividir { display: flex; align-items: center; gap: 7px; height: 44px; padding: 0; border: 0; background: none; color: var(--primary); font-weight: 500; white-space: nowrap; }
 .hoja-dividir .ico { width: 20px; height: 20px; }
+
+/* Ingreso: "Entra en" y la nota ocupan lo mismo que las categorías y las opciones de un gasto, para que la hoja no salte */
+.hoja-destino { margin-top: calc(8px + var(--s) * 0.05); }
+.hoja-destino p { padding: 0 6px; font-size: 13px; line-height: 18px; color: var(--muted); }
+.hoja-destino > div { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(31%, 1fr); gap: 6px; margin-top: 6px; overflow-x: auto; scrollbar-width: none; border-radius: 14px; }
+.hoja-destino button { min-width: 0; height: calc(52px + var(--s) * 0.06); padding: 0 2px; border: 0; border-radius: 14px; background: var(--surface-2); color: var(--barra-categoria); font-size: 14px; line-height: 19px; font-weight: 500; }
+.hoja-destino button > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hoja-destino small { font-size: 12px; line-height: 15px; font-weight: 400; color: var(--muted); }
+.hoja-destino button[aria-pressed="true"] { background: var(--primary); color: var(--primary-contrast); }
+.hoja-destino button[aria-pressed="true"] small { color: inherit; opacity: 0.8; }
+.hoja-destino button:focus-visible { outline-offset: -3px; }
+.hoja-nota { display: flex; align-items: center; min-height: calc(66px + var(--s) * 0.22); padding: 0 6px; font-size: 13px; line-height: 18px; color: var(--muted); }
 
 .hoja-recordar { padding: 0 6px; }
 .hoja-recordar .check { font-size: 15px; font-weight: 400; }
@@ -916,6 +928,7 @@ body:has(.con-cabecera) #toast-root { bottom: auto; top: calc(env(safe-area-inse
 .queda-cifra.mal, .queda-cifra.mal small { color: var(--danger); }
 .queda-pie { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; font-size: 14px; color: var(--muted); }
 .queda-dia { color: var(--text); white-space: nowrap; }
+.queda-ingresos { display: block; margin-top: 4px; font-size: 14px; color: var(--muted); }
 .queda-vacio { margin: 8px 0 16px; color: var(--muted); }
 
 .barra-progreso { --alto: 3px; position: relative; display: block; height: var(--alto); margin-top: 6px; border-radius: var(--alto); background: var(--track); }

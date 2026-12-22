@@ -67,7 +67,7 @@ Pulsa **OK**. Ya está.
 
 ## 4. Probarlo
 
-Paga algo pequeño con Apple Pay. En unos segundos debe salir la notificación. Al abrir la app verás el gasto en **Gastos**, con la marca **📲 Apple Pay**.
+Paga algo pequeño con Apple Pay. En unos segundos debe salir la notificación. Al abrir la app verás el gasto en **Movimientos**, con la marca **📲 Apple Pay**.
 
 Mensajes que puedes ver:
 
@@ -89,7 +89,7 @@ En **Ajustes → Apple Pay**:
 - **Tarjetas → cuenta**: escribe parte del nombre de la tarjeta (por ejemplo `ING`) y elige la cuenta. Si una tarjeta no está en la lista, el gasto sale de ING. Al escribir te sugiere las tarjetas que ya han llegado.
 - **Comercios → categoría**: una palabra del comercio y su categoría (por ejemplo `mercadona` → Súper). No importan mayúsculas ni tildes.
 
-Cuando revises un gasto en **Gastos → Por revisar**, puedes marcar **Recordarlo** para que los próximos pagos en ese comercio ya lleguen con su categoría. Los demás pendientes del mismo comercio se arreglan a la vez.
+Cuando revises un gasto en **Movimientos → Por revisar**, puedes marcar **Recordarlo** para que los próximos pagos en ese comercio ya lleguen con su categoría. Los demás pendientes del mismo comercio se arreglan a la vez.
 
 También puedes tocar cualquier gasto con la marca 📲 para cambiarle la categoría.
 

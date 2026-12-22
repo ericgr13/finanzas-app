@@ -275,3 +275,32 @@ export function progresoObjetivo(s, o, hoy) {
     apartas: o.categoriaId ? importeCat(repartoMes(s, hoy), o.categoriaId) : 0,
   };
 }
+
+/* ---------- Te quedan (la cifra de Inicio) ---------- */
+
+/** Cuenta del día a día (ING): la única cuyos gastos restan. Si se borró, la primera de gasto diario. */
+export const cuentaDiaria = (s) =>
+  s.cuentas.find((c) => c.id === 'ing') ?? s.cuentas.find((c) => c.tipo === 'diario') ?? s.cuentas[0];
+
+/** Gastos del mes que restan: solo los pagados desde ING. */
+export function gastosQueRestan(s, ym) {
+  const id = cuentaDiaria(s)?.id;
+  return gastosDelMes(s, ym).filter((g) => g.cuentaId === id);
+}
+
+/**
+ * Cifra "Para gastar este mes": { importe, heredadoDe }.
+ * Si el mes no tiene la suya, usa la del último mes anterior (heredadoDe = ese mes). Sin ninguna: importe null.
+ */
+export function paraGastar(s, ym) {
+  if (s.paraGastar[ym] != null) return { importe: s.paraGastar[ym], heredadoDe: null };
+  const previo = Object.keys(s.paraGastar).filter((k) => k < ym).sort().pop();
+  return previo ? { importe: s.paraGastar[previo], heredadoDe: previo } : { importe: null, heredadoDe: null };
+}
+
+/** Te quedan = para gastar este mes − gastos del mes pagados desde ING. */
+export function teQuedan(s, ym) {
+  const { importe, heredadoDe } = paraGastar(s, ym);
+  const gastado = sumar(gastosQueRestan(s, ym), (g) => g.importe);
+  return { importe, heredadoDe, gastado, queda: (importe ?? 0) - gastado };
+}

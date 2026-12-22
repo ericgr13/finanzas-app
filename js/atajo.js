@@ -4,7 +4,7 @@ import { sincronizar, sync } from './sync.js';
 import { SUPABASE_URL, SUPABASE_CLAVE } from './config.js';
 import { mesActual } from './format.js';
 import { toast } from './ui.js';
-import { calcularRedondeo, categoriasDeTipo, gastosDelMes, gastadoPorCategoria, repartoMes, importeCat } from './calculos.js';
+import { calcularRedondeo, categoriasDeTipo, gastosQueRestan, gastadoPorCategoria, repartoMes, importeCat } from './calculos.js';
 
 /*
  * Pagos con Apple Pay. El atajo del iPhone deja cada pago en una bandeja de Supabase
@@ -147,7 +147,7 @@ const ultimoApuntado = (s) =>
 function datosPublicos(s) {
   const mes = mesActual();
   const rep = repartoMes(s, mes);
-  const gastado = gastadoPorCategoria(gastosDelMes(s, mes), rep.fijos);
+  const gastado = gastadoPorCategoria(gastosQueRestan(s, mes));
   const categorias = {};
   for (const c of categoriasDeTipo(s, 'gasto')) {
     const importe = importeCat(rep, c.id);

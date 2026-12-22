@@ -319,10 +319,12 @@ button.row-main:active { opacity: 0.65; }
 }
 
 .circulos::-webkit-scrollbar { display: none; }
+.circulos-rejilla { flex-wrap: wrap; justify-content: center; overflow: visible; gap: 18px 14px; }
 
 .circulo { --c: var(--ok); flex: none; width: 78px; display: flex; flex-direction: column; align-items: center; text-align: center; scroll-snap-align: start; }
 .circulo.cerca { --c: var(--warn); }
 .circulo.mal { --c: var(--danger); }
+.circulo.neutro { --c: var(--cat); }
 .circulo-anillo { position: relative; width: 68px; aspect-ratio: 1; margin-bottom: 6px; }
 .circulo-emoji {
   position: absolute;
@@ -813,7 +815,11 @@ button.objetivo:active { opacity: 0.75; }
 .filtro-mov span { padding: 8px 2px; font-size: 0.8rem; }
 
 /* Inicio: te quedan este mes */
-.queda-mes { color: inherit; text-decoration: none; }
+.queda-mes { width: 100%; color: inherit; font: inherit; cursor: pointer; }
+.queda-mes > .progreso { display: block; width: 100%; }
+.queda-mes > .progreso > span { display: block; }
+.queda-de { display: inline-flex; align-items: center; gap: 6px; font-size: 1.35rem; font-weight: 700; }
+.queda-de .ico { width: 16px; height: 16px; color: var(--muted); }
 .queda-mes .dinero.grande, .queda-menos { font-size: 3.2rem; font-weight: 800; line-height: 1.1; }
 .queda-mes.estado-error .progreso > span { background: var(--danger); }
 

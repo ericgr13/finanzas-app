@@ -154,7 +154,7 @@ function bloqueReglas() {
         st.atajo.reglas = st.atajo.reglas.filter((x) => x.id !== r.id);
       }), `Quitar la regla ${r.palabra}`))),
     categorias.length === 0
-      ? h('p', { class: 'empty' }, 'Primero crea una categoría de tipo Gasto.')
+      ? h('p', { class: 'empty' }, 'Primero crea una categoría.')
       : h('form', {
         class: 'equivalencia-form',
         novalidate: true,

@@ -22,6 +22,7 @@ const cuentaING = () => ({ id: CUENTA_ING, nombre: 'ING', emoji: '🏦', tipo: '
  *   meses:      { 'AAAA-MM': { nomina, importes: { categoriaId: céntimos }, fijos: [{ id, nombre, importe, categoriaId, dia, cuentaId, desde, hasta }] } },
  *               (fijos: dia = día del cargo 1-31 o null; cuentaId = cuenta de la que se paga, o null = la cuenta de recibos;
  *                desde / hasta = primer y último mes 'AAAA-MM' en que cuenta, o null = sin límite)
+ *   paraGastar: { 'AAAA-MM': céntimos }   (cifra "Para gastar" que se pone cada mes)
  *   cuentas:    [{ id, nombre, emoji, tipo: 'diario' | 'recibos' | 'ahorro' | 'objetivo', inicial (puede ser negativo) }],
  *   gastos:     [{ id, fecha: 'AAAA-MM-DD', importe, categoriaId, cuentaId, nota, ing, redondeo, auto?, tarjeta?, revisar? }],
  *               (auto: apuntado por el atajo de Apple Pay, id 'ap_<n.º en la bandeja>'; revisar: comercio sin categoría reconocida)
@@ -32,12 +33,15 @@ const cuentaING = () => ({ id: CUENTA_ING, nombre: 'ING', emoji: '🏦', tipo: '
  *   ajustes:    { redondeoING, multiplicadorING, diaCobro (1-31: día en que se cobra la nómina) }
  *   atajo:      { reglas: [{ id, palabra, categoriaId }], tarjetas: [{ id, texto, cuentaId }] }   (pagos con Apple Pay)
  * }
- * Un mes sin datos propios usa los del último mes anterior que tenga.
+ * Un mes sin datos propios (o sin cifra para gastar) usa los del último mes anterior que tenga.
+ * No se muestran, pero se conservan: nomina, fijos, ingresos, transferencias, pagosFijos, objetivos,
+ * categorías de ahorro, saldo inicial de las cuentas, redondeoING, multiplicadorING y diaCobro.
  */
 const vacio = () => ({
   version: VERSION,
   categorias: [],
   meses: {},
+  paraGastar: {},
   cuentas: [cuentaING()],
   gastos: [],
   ingresos: [],
@@ -126,6 +130,9 @@ function normalizar(d) {
         color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color.toLowerCase() : COLORES_CATEGORIA[i % COLORES_CATEGORIA.length],
       })),
     meses: normalizarMeses(d.meses, ids),
+    paraGastar: Object.fromEntries(Object.entries(d.paraGastar && typeof d.paraGastar === 'object' ? d.paraGastar : {})
+      .filter(([ym, v]) => MES.test(ym) && v != null && Number.isFinite(+v))
+      .map(([ym, v]) => [ym, centimos(v)])),
     cuentas,
     gastos: d.gastos
       .filter((g) => g && g.id != null && /^\d{4}-\d{2}-\d{2}$/.test(g.fecha))
@@ -254,7 +261,7 @@ export const store = {
     guardar();
     avisar();
   },
-  tieneDatos: () => estado.categorias.length > 0 || estado.gastos.length > 0 || estado.ingresos.length > 0 || estado.transferencias.length > 0 || estado.pagosFijos.length > 0 || estado.objetivos.length > 0 || Object.keys(estado.meses).length > 0,
+  tieneDatos: () => estado.categorias.length > 0 || estado.gastos.length > 0 || estado.ingresos.length > 0 || estado.transferencias.length > 0 || estado.pagosFijos.length > 0 || estado.objetivos.length > 0 || Object.keys(estado.meses).length > 0 || Object.keys(estado.paraGastar).length > 0,
   /** Avisa de cambios hechos en este dispositivo (no de los que llegan de la nube). */
   alCambiarLocal(fn) {
     cambiosLocales.add(fn);

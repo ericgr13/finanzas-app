@@ -7,12 +7,8 @@ import { iniciarAtajo } from './atajo.js';
 import { toast } from './ui.js';
 import { icono } from './iconos.js';
 import { iniciarTema } from './tema.js';
-import nomina from './views/nomina.js';
-import fijos from './views/fijos.js';
-import gastos from './views/gastos.js';
 import resumen from './views/resumen.js';
-import objetivos from './views/objetivos.js';
-import cuentas from './views/cuentas.js';
+import gastos from './views/gastos.js';
 import { iniciarNav } from './nav.js';
 
 iniciarTema();
@@ -20,8 +16,8 @@ iniciarTema();
 // Antes del router: al volver del enlace del email la sesión llega en la dirección.
 const retornoLogin = auth.leerRetorno();
 
-// La primera es la que se abre al entrar. Nómina, Fijos y Objetivos van juntas en Plan.
-[resumen, gastos, cuentas, nomina, fijos, objetivos].forEach(registrarVista);
+// La primera es la que se abre al entrar. Las demás pantallas (js/views) están ocultas: no se registran.
+[resumen, gastos].forEach(registrarVista);
 
 iniciarNav(document.getElementById('barra'));
 iniciarRouter({

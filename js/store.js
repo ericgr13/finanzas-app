@@ -19,8 +19,9 @@ const cuentaING = () => ({ id: CUENTA_ING, nombre: 'ING', emoji: '🏦', tipo: '
  * {
  *   version,
  *   categorias: [{ id, nombre, tipo: 'gasto' | 'ahorro', emoji, color: '#rrggbb' }],
- *   meses:      { 'AAAA-MM': { nomina, importes: { categoriaId: céntimos }, fijos: [{ id, nombre, importe, categoriaId, dia, cuentaId }] } },
- *               (fijos: dia = día del cargo 1-31 o null; cuentaId = cuenta de la que se paga, o null = la cuenta de recibos)
+ *   meses:      { 'AAAA-MM': { nomina, importes: { categoriaId: céntimos }, fijos: [{ id, nombre, importe, categoriaId, dia, cuentaId, desde, hasta }] } },
+ *               (fijos: dia = día del cargo 1-31 o null; cuentaId = cuenta de la que se paga, o null = la cuenta de recibos;
+ *                desde / hasta = primer y último mes 'AAAA-MM' en que cuenta, o null = sin límite)
  *   cuentas:    [{ id, nombre, emoji, tipo: 'diario' | 'recibos' | 'ahorro' | 'objetivo', inicial (puede ser negativo) }],
  *   gastos:     [{ id, fecha: 'AAAA-MM-DD', importe, categoriaId, cuentaId, nota, ing, redondeo, auto?, tarjeta?, revisar? }],
  *               (auto: apuntado por el atajo de Apple Pay, id 'ap_<n.º en la bandeja>'; revisar: comercio sin categoría reconocida)
@@ -80,6 +81,8 @@ function normalizarMeses(meses, ids) {
         categoriaId: f.categoriaId != null ? String(f.categoriaId) : null,
         dia: Number.isInteger(+f.dia) && +f.dia >= 1 && +f.dia <= 31 && f.dia !== null && f.dia !== '' ? +f.dia : null,
         cuentaId: ids.has(String(f.cuentaId)) ? String(f.cuentaId) : null,
+        desde: MES.test(f.desde) ? f.desde : null,
+        hasta: MES.test(f.hasta) ? f.hasta : null,
       }));
     out[ym] = { nomina: centimos(m.nomina), importes, fijos };
   }

@@ -18,23 +18,35 @@ export const redondeoDelMes = (s, ym) => sumar(gastosDelMes(s, ym), (g) => g.red
 
 export const categoriasDeTipo = (s, tipo) => s.categorias.filter((c) => c.tipo === tipo);
 
-const copiar = (m) => ({ nomina: m.nomina, importes: { ...m.importes }, fijos: (m.fijos || []).map((f) => ({ ...f })) });
+/** Copia el plan de un mes para `ym`, sin los fijos que ya terminaron (hasta = último mes en que cuentan). */
+const copiar = (m, ym) => ({
+  nomina: m.nomina,
+  importes: { ...m.importes },
+  fijos: (m.fijos || []).filter((f) => !f.hasta || f.hasta >= ym).map((f) => ({ ...f })),
+});
 
 /**
  * Plan de un mes: { nomina, importes: { categoriaId: céntimos }, fijos: [...], heredadoDe }.
  * Si el mes no tiene datos propios, usa los del último mes anterior que tenga (heredadoDe = ese mes).
  */
 export function repartoMes(s, ym) {
-  if (s.meses[ym]) return { ...copiar(s.meses[ym]), heredadoDe: null };
+  const plan = planGuardado(s, ym);
+  // Los fijos que aún no han empezado se guardan, pero no cuentan todavía.
+  return { ...plan, fijos: plan.fijos.filter((f) => !f.desde || f.desde <= ym) };
+}
+
+/** Como repartoMes, pero con los fijos que empezarán más adelante (para no perderlos al copiar el mes). */
+function planGuardado(s, ym) {
+  if (s.meses[ym]) return { ...copiar(s.meses[ym], ym), heredadoDe: null };
   const previo = Object.keys(s.meses).filter((k) => k < ym).sort().pop();
-  if (previo) return { ...copiar(s.meses[previo]), heredadoDe: previo };
+  if (previo) return { ...copiar(s.meses[previo], ym), heredadoDe: previo };
   return { nomina: 0, importes: {}, fijos: [], heredadoDe: null };
 }
 
 /** Devuelve el mes listo para modificar (lo crea copiando el heredado si hace falta). */
 export function mesEditable(st, ym) {
   if (!st.meses[ym]) {
-    const { heredadoDe, ...plan } = repartoMes(st, ym);
+    const { heredadoDe, ...plan } = planGuardado(st, ym);
     st.meses[ym] = plan;
   }
   st.meses[ym].fijos ??= [];

@@ -100,7 +100,7 @@ const saldo = (cents, clase = '') => (cents < 0
   : dinero(cents, clase));
 
 function filaFijo({ fijo: f, cuenta, pago }, cat, ym) {
-  const detalle = [f.dia ? `Día ${f.dia}` : 'Sin día', cuenta ? `${cuenta.emoji} ${cuenta.nombre}` : null].filter(Boolean).join(' · ');
+  const detalle = [f.dia ? `Día ${f.dia}` : 'Sin día', cuenta ? `${cuenta.emoji} ${cuenta.nombre}` : null, f.hasta ? `Hasta ${mesLabel(f.hasta).toLowerCase()}` : null].filter(Boolean).join(' · ');
   return h('li', { class: `row fijo${pago ? ' pagado' : ''}` },
     h('button', { class: 'row-main', type: 'button', onclick: () => formFijo(f, ym), 'aria-label': `Editar ${f.nombre}` },
       h('span', { class: 'row-info' },
@@ -157,6 +157,8 @@ function formFijo(fijo, ym) {
       h('option', { value: '' }, recibos ? `Cuenta de recibos (${recibos.nombre})` : 'Cuenta de recibos'),
       s.cuentas.map((c) => h('option', { value: c.id, selected: c.id === fijo?.cuentaId }, `${c.emoji} ${c.nombre}`)));
 
+    const hasta = h('input', { type: 'month', min: ym, placeholder: 'AAAA-MM (opcional)', value: fijo?.hasta ?? '' });
+
     return h('form', {
       class: 'form',
       novalidate: true,
@@ -168,7 +170,10 @@ function formFijo(fijo, ym) {
         if (!n) return toast('Pon un nombre');
         if (!(imp > 0)) return toast('Importe no válido');
         if (d !== null && !(Number.isInteger(d) && d >= 1 && d <= 31)) return toast('El día tiene que ser del 1 al 31');
-        const datos = { nombre: n, importe: imp, categoriaId: categoria.value || null, dia: d, cuentaId: cuenta.value || null };
+        const fin = hasta.value.trim() || null;
+        if (fin && !/^\d{4}-(0[1-9]|1[0-2])$/.test(fin)) return toast('El último mes no es válido');
+        if (fin && fin < ym) return toast(`El último mes no puede ser anterior a ${mesLabel(ym).toLowerCase()}`);
+        const datos = { nombre: n, importe: imp, categoriaId: categoria.value || null, dia: d, cuentaId: cuenta.value || null, hasta: fin };
         store.update((st) => {
           const lista = mesEditable(st, ym).fijos;
           const existente = fijo && lista.find((x) => x.id === fijo.id);
@@ -183,7 +188,8 @@ function formFijo(fijo, ym) {
       campo('Categoría', categoria, 'fijo-categoria'),
       campo('Día del cargo', dia, 'fijo-dia'),
       campo('Se paga desde', cuenta, 'fijo-cuenta'),
-      h('p', { class: 'nota-form' }, `Se guarda en ${mesLabel(ym)} y se copia a los meses siguientes. Al marcarlo como pagado se resta de su cuenta.`),
+      campo('Hasta (opcional)', hasta, 'fijo-hasta'),
+      h('p', { class: 'nota-form' }, `Se guarda en ${mesLabel(ym)} y se copia a los meses siguientes (si pones "Hasta", solo hasta ese mes). Al marcarlo como pagado se resta de su cuenta.`),
       h('div', { class: 'form-actions' },
         h('button', { class: 'btn', type: 'button', onclick: cerrar }, 'Cancelar'),
         h('button', { class: 'btn btn-primary', type: 'submit' }, 'Guardar')),

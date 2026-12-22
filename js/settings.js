@@ -1,6 +1,7 @@
 import { store } from './store.js';
 import { h, abrirModal, confirmar, toast } from './ui.js';
-import { hoyISO, numero, parseNumero } from './format.js';
+import { hoyISO, numero, parseNumero, euros } from './format.js';
+import { sumarArchivo, sinNovedades } from './importar.js';
 import { seccionCuenta } from './cuenta.js';
 import { seccionApplePay } from './ajustes-atajo.js';
 import { TEMAS, MODOS, temaActual, modoActual, aplicarTema, aplicarModo } from './tema.js';
@@ -66,6 +67,22 @@ export function abrirAjustes() {
       },
     });
 
+    const archivoGastos = h('input', {
+      type: 'file',
+      accept: 'application/json,.json',
+      hidden: true,
+      onchange: async (e) => {
+        const f = e.target.files[0];
+        e.target.value = '';
+        if (!f) return;
+        try {
+          if (await anadirDesdeArchivo(JSON.parse(await f.text()))) cerrar();
+        } catch (err) {
+          toast(err instanceof SyntaxError ? 'El archivo no es un JSON válido' : err.message, 4000);
+        }
+      },
+    });
+
     return h('div', null,
       seccionApariencia(),
       cuenta.nodo,
@@ -104,8 +121,33 @@ export function abrirAjustes() {
         h('div', { class: 'settings-actions' },
           h('button', { class: 'btn btn-block', type: 'button', onclick: exportar }, '⬇ Exportar JSON'),
           h('button', { class: 'btn btn-block', type: 'button', onclick: () => archivo.click() }, '⬆ Importar JSON'),
-          archivo)));
+          archivo,
+          h('button', { class: 'btn btn-block', type: 'button', onclick: () => archivoGastos.click() }, '＋ Añadir gastos desde archivo'),
+          archivoGastos),
+        h('p', { class: 'nota-form' }, 'Añadir gastos los suma a los que ya tienes. Importar JSON reemplaza todo.')));
   }, { alCerrar: () => quitarCuenta() });
+}
+
+/** Enseña lo que se va a añadir y, si se acepta, lo suma a los datos. Devuelve true si se añadió. */
+async function anadirDesdeArchivo(datos) {
+  const r = sumarArchivo(structuredClone(store.get()), datos); // ensayo sobre una copia
+  if (sinNovedades(r)) {
+    toast('Todo lo del archivo ya estaba: no se añade nada', 3500);
+    return false;
+  }
+  const mensaje = [
+    `Se añadirán ${r.gastos} gastos (${euros(r.total)}).`,
+    r.repetidos && `${r.repetidos} ya estaban y no se repiten.`,
+    r.categorias.length && `Categorías nuevas: ${r.categorias.join(', ')}.`,
+    r.renombradas.length && `Cambia de nombre: ${r.renombradas.join(', ')}.`,
+    r.fijos.length && `Fijos nuevos: ${r.fijos.join(', ')}.`,
+    'No se borra nada de lo que tienes.',
+  ].filter(Boolean).join(' ');
+  if (!(await confirmar(mensaje, { ok: 'Añadir' }))) return false;
+  let hecho;
+  store.update((s) => { hecho = sumarArchivo(s, datos); });
+  toast(`${hecho.gastos} gastos añadidos. Revisa el saldo de tus cuentas`, 4000);
+  return true;
 }
 
 function exportar() {

@@ -1,5 +1,5 @@
 import { store, uid } from '../store.js';
-import { euros, parseEuros, hoyISO, isoDe, mesActual, etiquetaDia } from '../format.js';
+import { euros, parseEuros, centsToInput, hoyISO, isoDe, mesActual, etiquetaDia } from '../format.js';
 import { h, anadir, abrirModal, confirmar, toast, campo, inputEuro, dinero, chip } from '../ui.js';
 import { icono } from '../iconos.js';
 import { mesSeleccionado, selectorMes, irAMes } from '../mes.js';
@@ -72,60 +72,90 @@ function filaGasto(g, cat, cuenta, conFecha = false) {
     h('span', { class: 'row-end' },
       dinero(g.importe)),
   ];
-  // Los automáticos se pueden tocar para cambiar la categoría.
   return h('li', { class: 'row' },
-    g.auto
-      ? h('button', { class: 'row-main', type: 'button', 'aria-label': `${g.nota}: elegir categoría`, onclick: () => elegirCategoria(g) }, info)
-      : h('div', { class: 'row-main' }, info),
+    h('button', { class: 'row-main', type: 'button', 'aria-label': `Editar ${g.nota || cat?.nombre || 'gasto'}, ${euros(g.importe)}`, onclick: () => formEditar(g) }, info),
     h('button', { class: 'icon-btn danger', type: 'button', 'aria-label': 'Borrar gasto', onclick: () => borrarGasto(g) }, icono('papelera')));
 }
 
-/** Elegir la categoría de un gasto automático y, si se quiere, recordarla para ese comercio. */
-function elegirCategoria(g) {
-  const categorias = categoriasDeTipo(store.get(), 'gasto');
-  if (!categorias.length) return toast('Primero crea una categoría en Ajustes');
-  abrirModal(g.revisar ? 'Por revisar' : 'Cambiar categoría', (cerrar) => {
-    const seleccion = categorias.some((c) => c.id === g.categoriaId) ? g.categoriaId : categorias[0].id;
+/** Editar o borrar un gasto. En los de Apple Pay, además, se puede recordar la categoría para ese comercio. */
+function formEditar(g) {
+  const s = store.get();
+  const diaria = cuentaDiaria(s)?.id;
+  const actual = s.categorias.find((c) => c.id === g.categoriaId);
+  // Si su categoría ya no existe (o es de otro tipo) se puede dejar como está.
+  const categorias = categoriasDeTipo(s, 'gasto');
+  if (actual && !categorias.includes(actual)) categorias.push(actual);
+  const mesInicial = mesDe(g.fecha); // g cambia al guardar
+  let fecha = g.fecha;
+
+  abrirModal('Editar gasto', (cerrar) => {
+    const importe = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0,00', value: centsToInput(g.importe) });
     const categoria = h('select', null,
-      categorias.map((c) => h('option', { value: c.id, selected: c.id === seleccion }, `${c.emoji} ${c.nombre}`)));
+      !actual && h('option', { value: '', selected: true }, '❔ Sin categoría'),
+      categorias.map((c) => h('option', { value: c.id, selected: c === actual }, `${c.emoji} ${c.nombre}`)));
+    const cuenta = h('select', null,
+      s.cuentas.map((c) => h('option', { value: c.id, selected: c.id === g.cuentaId }, `${c.emoji} ${c.nombre}`)));
+    const nota = h('input', { type: 'text', maxlength: 80, autocomplete: 'off', placeholder: 'Opcional', value: g.nota });
     const palabra = h('input', { type: 'text', maxlength: 40, autocomplete: 'off', value: (g.nota || '').toLowerCase() });
     const recordar = h('input', { type: 'checkbox', checked: !!g.revisar });
     palabra.disabled = !recordar.checked;
     recordar.addEventListener('change', () => { palabra.disabled = !recordar.checked; });
+
     return h('form', {
       class: 'form',
       novalidate: true,
       onsubmit: (e) => {
         e.preventDefault();
+        const imp = parseEuros(importe.value);
         const p = palabra.value.trim();
-        if (recordar.checked && !p) return toast('Escribe la palabra del comercio');
+        const conRegla = g.auto && recordar.checked;
+        if (!(imp > 0)) return toast('Importe no válido');
+        if (conRegla && !categoria.value) return toast('Elige una categoría');
+        if (conRegla && !p) return toast('Escribe la palabra del comercio');
+        let existe = false;
         let otros = 0;
         store.update((st) => {
           const x = st.gastos.find((y) => y.id === g.id);
-          if (x) {
-            x.categoriaId = categoria.value;
-            delete x.revisar;
+          if (!x) return;
+          existe = true;
+          const cambiaCuenta = x.cuentaId !== cuenta.value;
+          if (cambiaCuenta || x.importe !== imp) {
+            // El redondeo no se muestra, pero se mantiene al día.
+            x.ing = cuenta.value === diaria && (cambiaCuenta ? st.ajustes.redondeoING : x.ing);
+            x.redondeo = x.ing ? calcularRedondeo(imp, st.ajustes.multiplicadorING) : 0;
           }
-          if (recordar.checked) otros = ponerRegla(st, p, categoria.value);
+          Object.assign(x, { importe: imp, fecha, categoriaId: categoria.value || null, cuentaId: cuenta.value, nota: nota.value.trim() });
+          if (x.categoriaId) delete x.revisar;
+          if (conRegla) otros = ponerRegla(st, p, categoria.value);
         });
         cerrar();
+        if (!existe) return toast('Este gasto ya no existe');
+        // Si pasa a otro mes, se enseña ese mes.
+        if (mesDe(fecha) !== mesInicial) irAMes(mesDe(fecha));
         toast(otros ? `Guardado · ${otros} más con la misma categoría` : 'Guardado');
       },
     },
-      h('p', { class: 'modal-text' }, `${g.nota} · ${euros(g.importe)} · ${etiquetaDia(g.fecha)}`),
-      campo('Categoría', categoria, 'revisar-categoria'),
-      h('label', { class: 'check' }, recordar, 'Recordarlo para los próximos pagos en este comercio'),
-      campo('Palabra del comercio', palabra, 'revisar-palabra'),
+      h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Día'), selectorDia(fecha, (iso) => { fecha = iso; })),
+      campo('Importe', inputEuro(importe, true), 'editar-importe'),
+      campo('Categoría', categoria, 'editar-categoria'),
+      campo('Pagado desde', cuenta, 'editar-cuenta'),
+      campo('Nota', nota, 'editar-nota'),
+      g.auto && [
+        h('label', { class: 'check' }, recordar, 'Recordar la categoría para los próximos pagos en este comercio'),
+        campo('Palabra del comercio', palabra, 'editar-palabra'),
+      ],
       h('div', { class: 'form-actions' },
-        h('button', { class: 'btn', type: 'button', onclick: cerrar }, 'Cancelar'),
+        h('button', { class: 'btn btn-danger', type: 'button', onclick: async () => { if (await borrarGasto(g)) cerrar(); } }, 'Borrar'),
         h('button', { class: 'btn btn-primary', type: 'submit' }, 'Guardar')));
   });
 }
 
+/** Pregunta y borra. Devuelve true si se borró. */
 async function borrarGasto(g) {
-  if (!(await confirmar(`¿Borrar el gasto de ${euros(g.importe)}?`, { ok: 'Borrar', peligro: true }))) return;
+  if (!(await confirmar(`¿Borrar el gasto de ${euros(g.importe)}?`, { ok: 'Borrar', peligro: true }))) return false;
   store.update((s) => { s.gastos = s.gastos.filter((x) => x.id !== g.id); });
   toast('Gasto borrado');
+  return true;
 }
 
 const INICIAL_DIA = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];

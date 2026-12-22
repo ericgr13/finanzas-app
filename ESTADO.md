@@ -4,6 +4,7 @@
 - Al tocar la tarjeta de Inicio se ponen "Nómina", "Pasado a ahorro" y "Pasado a Imagin". "Para gastar" = nómina − ahorro − Imagin. Los meses siguientes copian los tres hasta que se cambien. Solo en diciembre de 2026 hay además un "Ajuste" opcional (suma o resta), que no se copia.
 - "Te quedan" = para gastar − gastos del mes pagados desde ING. Los de otras cuentas (Imagin) no restan y salen en la lista con "no resta".
 - Pantallas: Inicio (tarjeta y quesitos por categoría, solo con gastos de ING), Gastos (lista) y Ajustes (categorías con presupuesto, archivo, exportar e importar, Apple Pay, sesión y apariencia). El + abre directamente un gasto.
+- Al tocar un gasto se edita (importe, día, categoría, cuenta y nota) o se borra. En los de Apple Pay se puede además recordar la categoría para ese comercio.
 - Oculto, con los datos guardados: cuentas, ingresos, transferencias, saldos, nómina, fijos, objetivos, ahorro, redondeo y resumen del año. Los fijos marcados como pagados no restan.
 - El mensaje del atajo de Apple Pay ("Te quedan X € de…") también cuenta solo los gastos de ING.
 - La versión anterior está en git con la etiqueta "version-completa". Lo que sigue describe esa versión; donde no coincida, manda este apartado.
@@ -60,5 +61,4 @@
 - Rellenar contexto-personal.md (está vacío) o revisar con datos reales que provisión, dinero libre y saldos cuadran.
 - Si hace falta: crear una cuenta de tipo Recibos, poner el día y la cuenta de cada fijo y ajustar el saldo de cada cuenta.
 - Probar en el iPhone real la barra de abajo, el formulario de transferencias y la casilla "Está en negativo" (se probó en el ordenador con una pantalla del tamaño de un móvil).
-- Los gastos y los ingresos todavía no se pueden editar (solo borrar); las transferencias sí.
 - Opcional: añadir `{{ .Token }}` a la plantilla del email en Supabase para recibir también un código de 6 dígitos.

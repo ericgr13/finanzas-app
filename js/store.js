@@ -25,8 +25,9 @@ const cuentaING = () => ({ id: CUENTA_ING, nombre: 'ING', emoji: '🏦', tipo: '
  *   paraGastar: { 'AAAA-MM': { nomina, ahorro, imagin, ajuste } }   (para gastar = nomina − ahorro − imagin + ajuste; el ajuste
  *               puede ser negativo y no se copia al mes siguiente. Un número suelto es la cifra única de la versión anterior)
  *   cuentas:    [{ id, nombre, emoji, tipo: 'diario' | 'recibos' | 'ahorro' | 'objetivo', inicial (puede ser negativo) }],
- *   gastos:     [{ id, fecha: 'AAAA-MM-DD', importe, categoriaId, cuentaId, nota, ing, redondeo, devuelven?, cobrado?, auto?, tarjeta?, revisar? }],
- *               (devuelven: lo que me devuelven de un gasto compartido; cobrado: ya me lo han pagado)
+ *   gastos:     [{ id, fecha: 'AAAA-MM-DD', importe, categoriaId, cuentaId, nota, ing, redondeo, devuelven?, cobrado?, cobradoImporte?, auto?, tarjeta?, revisar? }],
+ *               (devuelven: lo que me devuelven de un gasto compartido; cobrado: ya me lo han pagado todo;
+ *               cobradoImporte: lo que me han pagado hasta ahora, si es solo una parte)
  *               (auto: apuntado por el atajo de Apple Pay, id 'ap_<n.º en la bandeja>'; revisar: comercio sin categoría reconocida)
  *   ingresos:   [{ id, fecha: 'AAAA-MM-DD', importe, cuentaId, nota }]   (dinero que entra en una cuenta)
  *   transferencias: [{ id, fecha: 'AAAA-MM-DD', importe, origenId, destinoId, concepto }]   (el tipo se calcula)
@@ -109,6 +110,15 @@ function normalizarCuentas(lista) {
   return cuentas.length ? cuentas : [cuentaING()];
 }
 
+/** Campos de un gasto compartido, coherentes entre sí. {} si no me devuelven nada. */
+export function compartido(importe, devuelven, cobrado, cobradoImporte) {
+  const d = Math.min(devuelven || 0, importe);
+  if (!(d > 0)) return {};
+  const c = Math.min(cobradoImporte || 0, d);
+  const todo = !!cobrado || c === d;
+  return { devuelven: d, cobrado: todo, ...(c > 0 && !todo ? { cobradoImporte: c } : {}) };
+}
+
 /** Valida y limpia datos de cualquier origen (localStorage o importación). */
 function normalizar(d) {
   if (!d || typeof d !== 'object' || !Array.isArray(d.categorias) || !Array.isArray(d.gastos)) {
@@ -150,7 +160,7 @@ function normalizar(d) {
         nota: texto(g.nota),
         ing: !!g.ing,
         redondeo: centimos(g.redondeo),
-        ...(centimos(g.devuelven) ? { devuelven: Math.min(centimos(g.devuelven), centimos(g.importe)), cobrado: !!g.cobrado } : {}),
+        ...compartido(centimos(g.importe), centimos(g.devuelven), g.cobrado, centimos(g.cobradoImporte)),
         ...(g.auto ? { auto: true, tarjeta: texto(g.tarjeta) } : {}),
         ...(g.revisar ? { revisar: true } : {}),
       })),

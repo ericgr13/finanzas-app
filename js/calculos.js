@@ -62,12 +62,21 @@ export const totalFijos = (reparto) => sumar(reparto.fijos || [], (f) => f.impor
 /** Mi parte de un gasto: el importe menos lo que me devuelven. */
 export const miParte = (g) => g.importe - (g.devuelven || 0);
 
-/** Lo que un gasto ha sacado de la cuenta hoy: el importe entero hasta que me pagan; después, solo mi parte. */
-export const salidoDeCuenta = (g) => (g.cobrado ? miParte(g) : g.importe);
+/** Lo que ya me han devuelto de un gasto. Los antiguos solo tienen cobrado: true (todo) o false (nada). */
+export const yaCobrado = (g) => (g.cobrado ? g.devuelven || 0 : Math.min(g.cobradoImporte || 0, g.devuelven || 0));
+
+/** Lo que aún me deben de un gasto. */
+export const meDebenDe = (g) => (g.devuelven || 0) - yaCobrado(g);
+
+/** Lo que un gasto ha sacado de la cuenta hoy: el importe menos lo que ya me han devuelto. */
+export const salidoDeCuenta = (g) => g.importe - yaCobrado(g);
 
 /** Gastos compartidos que aún me tienen que pagar, de cualquier mes (más recientes primero). */
 export const pendientesDeCobro = (s) =>
-  s.gastos.filter((g) => g.devuelven > 0 && !g.cobrado).sort((a, b) => b.fecha.localeCompare(a.fecha));
+  s.gastos.filter((g) => meDebenDe(g) > 0).sort((a, b) => b.fecha.localeCompare(a.fecha));
+
+/** Mi parte si se divide entre n a partes iguales. */
+export const parteIgual = (importe, n) => Math.round(importe / n);
 
 /** Map categoriaId → céntimos gastados (variables, solo mi parte, + fijos, sin contar redondeo). */
 export function gastadoPorCategoria(gastos, fijos = []) {
@@ -314,7 +323,7 @@ export function paraGastar(s, ym) {
   return { importe: partes.nomina - partes.ahorro - partes.imagin + partes.ajuste, partes, heredadoDe };
 }
 
-/** Te quedan = para gastar este mes − gastos del mes pagados desde ING (los compartidos, enteros hasta que me pagan). */
+/** Te quedan = para gastar este mes − gastos del mes pagados desde ING (los compartidos, menos lo que ya me han devuelto). */
 export function teQuedan(s, ym) {
   const { importe, partes, heredadoDe } = paraGastar(s, ym);
   const gastado = sumar(gastosQueRestan(s, ym), salidoDeCuenta);

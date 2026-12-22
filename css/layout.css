@@ -30,6 +30,8 @@
   color: var(--muted);
 }
 
+.cabecera-acciones { display: flex; align-items: center; gap: 20px; }
+
 .mes-btn {
   display: flex;
   align-items: center;

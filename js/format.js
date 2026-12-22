@@ -93,5 +93,17 @@ export function etiquetaDia(iso) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+/** Céntimos → "10,50" (siempre con decimales y sin símbolo) */
+export const sinSimbolo = (cents) => fmtDecimal.format(cents / 100);
+
+/** "2026-12-14" → "14 dic" */
+export const diaMes = (iso) => `${Number(iso.slice(8))} ${mesCorto(iso.slice(0, 7))}`;
+
+/** Para la lista de un mes: "Hoy", "Ayer" o "Lunes 18" */
+export function diaDelMes(iso) {
+  const larga = etiquetaDia(iso);
+  return larga === 'Hoy' || larga === 'Ayer' ? larga : `${larga.split(',')[0]} ${Number(iso.slice(8))}`;
+}
+
 /** "2026-12" → "D" (inicial del mes) */
 export const inicialMes = (ym) => mesCorto(ym).charAt(0).toUpperCase();

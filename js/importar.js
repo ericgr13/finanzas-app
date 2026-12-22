@@ -1,10 +1,11 @@
 import { mesEditable } from './calculos.js';
+import { compartido } from './store.js';
 
 /*
  * Archivo para añadir gastos a los que ya hay (no reemplaza nada):
  * {
  *   categorias: [{ id, nombre, antes?, tipo?, emoji?, color? }],   (antes: nombre actual, para renombrar la que ya existe)
- *   gastos:     [{ id, fecha: 'AAAA-MM-DD', importe (céntimos), categoriaId, cuentaId, nota?, ing?, redondeo?, devuelven?, cobrado? }],
+ *   gastos:     [{ id, fecha: 'AAAA-MM-DD', importe (céntimos), categoriaId, cuentaId, nota?, ing?, redondeo?, devuelven?, cobrado?, cobradoImporte? }],
  *   fijos?:     [{ id, nombre, importe, categoriaId, cuentaId?, dia?, desde: 'AAAA-MM', hasta?: 'AAAA-MM' }],
  * }
  */
@@ -103,7 +104,7 @@ export function sumarArchivo(st, d) {
       nota: texto(g.nota),
       ing: !!g.ing,
       redondeo: importeValido(g.redondeo) ? g.redondeo : 0,
-      ...(importeValido(g.devuelven) ? { devuelven: Math.min(g.devuelven, g.importe), cobrado: !!g.cobrado } : {}),
+      ...compartido(g.importe, importeValido(g.devuelven) ? g.devuelven : 0, g.cobrado, importeValido(g.cobradoImporte) ? g.cobradoImporte : 0),
     });
     res.gastos++;
     res.total += g.importe;

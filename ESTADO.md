@@ -22,6 +22,7 @@
 - Pagos con Apple Pay apuntados solos: un atajo del iPhone (automatización "Transacción") manda importe, comercio y tarjeta a Supabase; al abrir la app se convierten en gastos (cuenta según la tarjeta, categoría según palabras del comercio, nota = comercio, fecha del pago). El atajo enseña "4,50 € en Bares · Te quedan X € de bares" (⚠️ si te pasas). En Movimientos: marca 📲 Apple Pay y apartado "Por revisar" para los comercios no reconocidos. En Ajustes: clave (crear, cambiar, desactivar), tarjetas → cuenta y comercios → categoría. Guía: docs/atajo-ios.md.
 - Ajustes → "Añadir gastos desde archivo": suma los gastos de un JSON a los que ya hay, crea las categorías y fijos que falten y no borra ni duplica (enseña un resumen antes). Formato en js/importar.js.
 - Fijos con campo opcional "Hasta" (último mes): después dejan de copiarse solos. Los que llegan por archivo pueden empezar en un mes futuro ("desde").
+- Inicio: tarjeta principal "Te quedan este mes" = nómina − ahorro e inversión asignados − fijos de este mes − gastos del mes, con barra de lo gastado; al tocarla abre Movimientos.
 
 ## Decisiones
 - Sin frameworks: HTML, CSS y JavaScript puros. Funciona como app instalable y sin conexión (salvo en local).

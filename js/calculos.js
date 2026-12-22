@@ -153,6 +153,17 @@ export function dineroLibre(s, ym) {
   return { nomina: rep.nomina, fijos, ahorro, variables, disponible, libre: disponible - variables };
 }
 
+/**
+ * Lo que queda del mes: nómina − ahorro e inversión asignados − fijos de este mes − gastos del mes.
+ * (dineroLibre, en cambio, cuenta los fijos del mes siguiente, que se apartan con esta nómina.)
+ */
+export function quedaMes(s, ym) {
+  const rep = repartoMes(s, ym);
+  const paraGastar = rep.nomina - totalPorTipo(s, rep, 'ahorro');
+  const gastado = gastadoMes(s, ym);
+  return { nomina: rep.nomina, paraGastar, gastado, queda: paraGastar - gastado };
+}
+
 /*
  * Tipo de una transferencia: se calcula con los tipos de las cuentas, no se guarda.
  * efecto: +1 suma al ahorro del mes, −1 lo resta, 0 neutra.

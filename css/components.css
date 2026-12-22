@@ -812,6 +812,11 @@ button.objetivo:active { opacity: 0.75; }
 /* Filtro de Movimientos */
 .filtro-mov span { padding: 8px 2px; font-size: 0.8rem; }
 
+/* Inicio: te quedan este mes */
+.queda-mes { color: inherit; text-decoration: none; }
+.queda-mes .dinero.grande, .queda-menos { font-size: 3.2rem; font-weight: 800; line-height: 1.1; }
+.queda-mes.estado-error .progreso > span { background: var(--danger); }
+
 /* Inicio: ahorrado este mes */
 .ahorro-mes { display: flex; flex-direction: column; gap: 8px; }
 .ahorro-mes-cab { display: flex; justify-content: space-between; align-items: center; }

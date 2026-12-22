@@ -32,14 +32,13 @@ function subpestanas(vista) {
       h('a', { class: 'subpestana', href: `#${v.id}`, 'aria-current': v.id === vista.id ? 'page' : null }, v.titulo)));
 }
 
-export function iniciarRouter({ main, titulo }) {
+export function iniciarRouter({ main }) {
   function render() {
     const id = location.hash.slice(1);
     const vista = vistas.find((v) => v.id === id) || vistas[0];
     const cambia = vista !== actual;
     actual = vista;
 
-    titulo.textContent = vista.grupoTitulo || vista.titulo;
     document.title = `${vista.titulo} · Finanzas`;
 
     const scroll = window.scrollY;

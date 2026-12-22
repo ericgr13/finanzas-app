@@ -18,7 +18,7 @@ const cuentaING = () => ({ id: CUENTA_ING, nombre: 'ING', emoji: '🏦', tipo: '
  * Estructura (importes en céntimos):
  * {
  *   version,
- *   categorias: [{ id, nombre, tipo: 'gasto' | 'ahorro', emoji, color: '#rrggbb' }],
+ *   categorias: [{ id, nombre, tipo: 'gasto' | 'ahorro', emoji, color: '#rrggbb' (ya no se muestra), icono? (nombre en js/iconos.js; si falta se deduce) }],
  *   meses:      { 'AAAA-MM': { nomina, importes: { categoriaId: céntimos }, fijos: [{ id, nombre, importe, categoriaId, dia, cuentaId, desde, hasta }] } },
  *               (fijos: dia = día del cargo 1-31 o null; cuentaId = cuenta de la que se paga, o null = la cuenta de recibos;
  *                desde / hasta = primer y último mes 'AAAA-MM' en que cuenta, o null = sin límite)
@@ -130,6 +130,7 @@ function normalizar(d) {
         tipo: c.tipo === 'ahorro' ? 'ahorro' : 'gasto',
         emoji: typeof c.emoji === 'string' && c.emoji.trim() && c.emoji.length <= 16 ? c.emoji.trim() : (c.tipo === 'ahorro' ? '🐷' : '💸'),
         color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color.toLowerCase() : COLORES_CATEGORIA[i % COLORES_CATEGORIA.length],
+        ...(texto(c.icono) ? { icono: c.icono } : {}),
       })),
     meses: normalizarMeses(d.meses, ids),
     paraGastar: Object.fromEntries(Object.entries(d.paraGastar && typeof d.paraGastar === 'object' ? d.paraGastar : {})

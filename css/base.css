@@ -1,97 +1,73 @@
-/* ---------- Color principal: tonos para claro y oscuro ---------- */
+@font-face {
+  font-family: Geist;
+  src: url("../fonts/geist.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+/* ---------- Modo oscuro (por defecto) ---------- */
 :root {
-  --p-claro: #2563eb; --cab-claro: #1d4ed8;
-  --p-oscuro: #60a5fa; --pc-oscuro: #04142e; --cab-oscuro: #0c1830;
-}
-:root[data-tema="verde"] {
-  --p-claro: #16a34a; --cab-claro: #15803d;
-  --p-oscuro: #4ade80; --pc-oscuro: #03200d; --cab-oscuro: #0a2214;
-}
-:root[data-tema="naranja"] {
-  --p-claro: #ea580c; --cab-claro: #c2410c;
-  --p-oscuro: #fb923c; --pc-oscuro: #2a1003; --cab-oscuro: #26130a;
-}
-
-/* ---------- Modo claro (por defecto) ---------- */
-:root {
-  --primary: var(--p-claro);
-  --primary-contrast: #ffffff;
-  --cabecera-solida: var(--cab-claro);
-  --cab-texto: #ffffff;
-
-  --bg: #f2f4f8;
-  --card: #ffffff;
-  --card-borde: #e6e9f1;
-  --sombra: 0 10px 30px rgb(22 34 70 / 0.08), 0 1px 3px rgb(22 34 70 / 0.05);
-  --sombra-fuerte: 0 14px 40px rgb(22 34 70 / 0.18);
-  --modal-bg: #ffffff;
-  --blur: none;
-
-  --text: #16203a;
-  --muted: #7a8299;
-  --border: #e6e9f1;
-  --border-fuerte: #d3d8e4;
-  --surface-2: #f2f4f8;
-  --track: #e8ecf3;
-  --chip-mezcla: #000000;
-
-  --ok: #16a34a;
-  --warn: #f59e0b;
-  --danger: #dc2626;
-  --gasto: #e11d48;
-  --ahorro: #7c3aed;
-
-  --radius: 24px;
-  --radius-sm: 16px;
-  color-scheme: light;
-  font-family: system-ui, -apple-system, "SF Pro Rounded", "Segoe UI", Roboto, sans-serif;
-}
-
-/* ---------- Modo oscuro ---------- */
-:root[data-esquema="oscuro"] {
-  --primary: var(--p-oscuro);
-  --primary-contrast: var(--pc-oscuro);
-  --cabecera-solida: var(--cab-oscuro);
-  --cab-texto: #f4f5f7;
-
-  --bg: #0a0c10;
-  --card: rgb(255 255 255 / 0.055);
-  --card-borde: rgb(255 255 255 / 0.1);
-  --sombra: inset 0 1px 0 rgb(255 255 255 / 0.05);
-  --sombra-fuerte: 0 14px 40px rgb(0 0 0 / 0.55);
-  --modal-bg: rgb(20 23 30 / 0.97);
-  --blur: blur(20px) saturate(160%);
-
-  --text: #f4f5f7;
-  --muted: #9aa1ad;
-  --border: rgb(255 255 255 / 0.1);
-  --border-fuerte: rgb(255 255 255 / 0.2);
-  --surface-2: rgb(255 255 255 / 0.08);
-  --track: rgb(255 255 255 / 0.09);
-  --chip-mezcla: #ffffff;
-
-  --ok: #4ade80;
-  --warn: #fbbf24;
-  --danger: #f87171;
-  --gasto: #fb7185;
-  --ahorro: #a78bfa;
+  --bg: #121416;
+  --card: #1f2327;
+  --modal-bg: #1a1d20;
+  --surface-2: #24282c;
+  --tecla: #2a2e33;
+  --border: #2a2e33;
+  --track: #2a2e33;
+  --border-fuerte: #4a5057; /* asa de las hojas y textos de ejemplo grandes */
+  --text: #f1f3f4;
+  --muted: #9ba3aa;
+  --primary: #8ab6ff;
+  --primary-contrast: #0d1a2e;
+  --barra-categoria: #c5ccd2;
+  --warn: #ffb566;
+  --danger: #ff8a7a;
   color-scheme: dark;
 }
 
+/* ---------- Modo claro ---------- */
+:root[data-esquema="claro"] {
+  --bg: #f5f6f7;
+  --card: #ffffff;
+  --modal-bg: #ffffff;
+  --surface-2: #e9ecef;
+  --tecla: #e9ecef;
+  --border: #dde2e6;
+  --track: #dde2e6;
+  --border-fuerte: #b9c1c7;
+  --text: #15181b;
+  --muted: #5a6269;
+  --primary: #1f5fd0;
+  --primary-contrast: #ffffff;
+  --barra-categoria: #5a6269;
+  --warn: #a84b00;
+  --danger: #c0322b;
+  color-scheme: light;
+}
+
 :root {
-  --primary-soft: color-mix(in srgb, var(--primary) 14%, transparent);
-  --ahorro-soft: color-mix(in srgb, var(--ahorro) 12%, transparent);
+  /* Lo que no avisa ni se puede pulsar va en grises */
+  --ok: var(--text);
+  --gasto: var(--muted);
+  --ahorro: var(--muted);
+  --ahorro-soft: var(--surface-2);
+  --primary-soft: color-mix(in srgb, var(--primary) 16%, transparent);
+  --radius: 18px;
+  --radius-sm: 14px;
+  font-family: Geist, -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+  font-variant-numeric: tabular-nums;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 
 html, body { margin: 0; }
 
-html { background: var(--bg); }
+html {
+  background: var(--bg);
+  touch-action: manipulation; /* sin zoom al tocar dos veces */
+}
 
 body {
-  position: relative;
-  isolation: isolate; /* el degradado de arriba se pinta encima del fondo, no detrás */
   min-height: 100dvh;
   background: var(--bg);
   color: var(--text);
@@ -102,24 +78,25 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Degradado del color principal arriba, que se funde con el fondo */
+/* Tapa lo que pasa por debajo del reloj del iPhone al desplazarse */
 body::before {
   content: "";
-  position: absolute;
+  position: fixed;
   inset: 0 0 auto;
-  height: calc(560px + env(safe-area-inset-top));
-  z-index: -1;
-  pointer-events: none;
-  background: linear-gradient(180deg,
-    var(--cabecera-solida) 0,
-    var(--cabecera-solida) calc(120px + env(safe-area-inset-top)),
-    color-mix(in srgb, var(--cabecera-solida) 45%, var(--bg)) calc(300px + env(safe-area-inset-top)),
-    var(--bg) 100%);
+  height: env(safe-area-inset-top);
+  z-index: 10;
+  background: var(--bg);
+}
+/* Instalada, el iPhone escribe siempre la hora en blanco: en claro necesita fondo oscuro */
+@media (display-mode: standalone) {
+  :root[data-esquema="claro"] body::before { background: #121416; }
 }
 
-button, input, select, textarea { font: inherit; color: inherit; }
-button { cursor: pointer; }
+button, input, select, textarea { font: inherit; color: inherit; font-variant-numeric: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
 h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { font-weight: 500; }
+strong, b { font-weight: 600; }
 ul { margin: 0; padding: 0; list-style: none; }
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 legend { padding: 0; }
@@ -136,16 +113,10 @@ a { color: inherit; }
   white-space: nowrap;
 }
 
-.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.num { white-space: nowrap; }
 .muted { color: var(--muted); }
 
 .ico { width: 22px; height: 22px; flex: none; }
 .ico-grande { width: 44px; height: 44px; }
 
-.card {
-  background: var(--card);
-  border: 1px solid var(--card-borde);
-  box-shadow: var(--sombra);
-  -webkit-backdrop-filter: var(--blur);
-  backdrop-filter: var(--blur);
-}
+.card { background: var(--card); }

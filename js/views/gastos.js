@@ -1,7 +1,8 @@
 import { store, uid } from '../store.js';
 import { euros, eurosCorto, parseEuros, centsToInput, hoyISO, isoDe, mesActual, etiquetaDia } from '../format.js';
-import { h, anadir, abrirModal, confirmar, toast, campo, inputEuro, dinero, chip } from '../ui.js';
-import { icono } from '../iconos.js';
+import { h, anadir, abrirModal, confirmar, toast, campo, inputEuro, dinero } from '../ui.js';
+import { icono, iconoCategoria } from '../iconos.js';
+import { alCambiarVista, refrescar } from '../router.js';
 import { mesSeleccionado, selectorMes, irAMes } from '../mes.js';
 import { ponerRegla } from '../atajo.js';
 import { calcularRedondeo, categoriasDeTipo, gastosDelMes, mesDe, cuentaDiaria, miParte, pendientesDeCobro, sumar } from '../calculos.js';
@@ -9,20 +10,55 @@ import { calcularRedondeo, categoriasDeTipo, gastosDelMes, mesDe, cuentaDiaria, 
 let ultimaCategoria = null;
 let ultimaFecha = null; // se mantiene entre gastos (para apuntar la semana de golpe)
 
+// Categoría por la que se filtra la lista (al tocarla en Inicio). SIN_CATEGORIA: los que no tienen.
+export const SIN_CATEGORIA = 'sin';
+let filtro = null;
+let vistaAnterior = null;
+
+/** Abre Gastos enseñando solo una categoría. */
+export function verCategoria(id) {
+  filtro = id;
+  location.hash = '#gastos';
+}
+
+// Al salir de Gastos se quita el filtro.
+alCambiarVista((v) => {
+  if (vistaAnterior === 'gastos' && v.id !== 'gastos') filtro = null;
+  vistaAnterior = v.id;
+});
+
+/** Gastos de un mes, los más recientes primero (a igual fecha, el último añadido arriba). */
+export const gastosRecientes = (s, ym) => gastosDelMes(s, ym).reverse().sort((a, b) => b.fecha.localeCompare(a.fecha));
+
 export default {
   id: 'gastos',
   titulo: 'Gastos',
   render(el) {
     const s = store.get();
     const mes = mesSeleccionado();
-    // Más recientes primero (a igual fecha, el último añadido arriba)
-    const delMes = gastosDelMes(s, mes).reverse().sort((a, b) => b.fecha.localeCompare(a.fecha));
+    const delMes = gastosRecientes(s, mes);
     const porId = new Map(s.categorias.map((c) => [c.id, c]));
     const cuentas = new Map(s.cuentas.map((c) => [c.id, c]));
     cuentas.delete(cuentaDiaria(s)?.id); // solo se marca lo que no sale de ING
 
+    const cabecera = h('header', { class: 'cabecera' }, h('h1', null, 'Gastos'), selectorMes());
+
+    const cat = porId.get(filtro);
+    if (filtro && (cat || filtro === SIN_CATEGORIA)) {
+      const nombre = cat?.nombre ?? 'Sin categoría';
+      const lista = delMes.filter((g) => (cat ? g.categoriaId === filtro : !porId.has(g.categoriaId)));
+      anadir(el,
+        cabecera,
+        h('button', { class: 'filtro', type: 'button', 'aria-label': `Quitar el filtro ${nombre}`, onclick: () => { filtro = null; refrescar(); } },
+          nombre, icono('cerrar')),
+        lista.length
+          ? listaGastos(lista, porId, cuentas)
+          : h('p', { class: 'empty' }, `Aún no hay gastos de ${nombre} este mes.`));
+      return;
+    }
+
     anadir(el,
-      selectorMes(),
+      cabecera,
       meDeben(s, porId),
       porRevisar(s, porId, cuentas),
       listaGastos(delMes, porId, cuentas));
@@ -165,18 +201,19 @@ function porRevisar(s, porId, cuentas) {
 }
 
 function filaGasto(g, cat, cuenta, conFecha = false) {
-  const sub = [conFecha && etiquetaDia(g.fecha), cuenta && `${cuenta.emoji} ${cuenta.nombre} · no resta`].filter(Boolean).join(' · ');
+  const sub = [
+    conFecha && etiquetaDia(g.fecha),
+    cuenta && `${cuenta.nombre}, no resta`,
+    g.nota ? cat?.nombre ?? 'Sin categoría' : !cat && 'Sin categoría',
+    g.auto && 'Apple Pay',
+  ].filter(Boolean).join(' · ');
   const info = [
+    iconoCategoria(cat),
     h('span', { class: 'row-info' },
       h('span', { class: 'row-title' }, g.nota || cat?.nombre || 'Gasto'),
-      h('span', { class: 'row-etiquetas' },
-        chip(cat),
-        g.auto && h('span', { class: 'marca-auto', title: 'Apuntado solo con Apple Pay' }, '📲 Apple Pay'),
-        g.revisar && h('span', { class: 'marca-revisar' }, 'Por revisar')),
-      g.devuelven > 0 && h('span', { class: 'row-sub' }, `${eurosCorto(g.importe)} € · tu parte ${eurosCorto(miParte(g))} €`),
-      sub && h('span', { class: 'row-sub' }, sub)),
-    h('span', { class: 'row-end' },
-      dinero(g.importe)),
+      sub && h('span', { class: 'row-sub' }, sub),
+      g.devuelven > 0 && h('span', { class: 'row-sub' }, `${eurosCorto(g.importe)} € · tu parte ${eurosCorto(miParte(g))} €`)),
+    h('span', { class: 'row-end num' }, euros(g.importe)),
   ];
   return h('li', { class: 'row' },
     h('button', { class: 'row-main', type: 'button', 'aria-label': `Editar ${g.nota || cat?.nombre || 'gasto'}, ${euros(g.importe)}`, onclick: () => formEditar(g) }, info),
@@ -184,7 +221,7 @@ function filaGasto(g, cat, cuenta, conFecha = false) {
 }
 
 /** Editar o borrar un gasto. En los de Apple Pay, además, se puede recordar la categoría para ese comercio. */
-function formEditar(g) {
+export function formEditar(g) {
   const s = store.get();
   const diaria = cuentaDiaria(s)?.id;
   const actual = s.categorias.find((c) => c.id === g.categoriaId);
@@ -197,10 +234,10 @@ function formEditar(g) {
   abrirModal('Editar gasto', (cerrar) => {
     const importe = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0,00', value: centsToInput(g.importe) });
     const categoria = h('select', null,
-      !actual && h('option', { value: '', selected: true }, '❔ Sin categoría'),
-      categorias.map((c) => h('option', { value: c.id, selected: c === actual }, `${c.emoji} ${c.nombre}`)));
+      !actual && h('option', { value: '', selected: true }, 'Sin categoría'),
+      categorias.map((c) => h('option', { value: c.id, selected: c === actual }, c.nombre)));
     const cuenta = h('select', null,
-      s.cuentas.map((c) => h('option', { value: c.id, selected: c.id === g.cuentaId }, `${c.emoji} ${c.nombre}`)));
+      s.cuentas.map((c) => h('option', { value: c.id, selected: c.id === g.cuentaId }, c.nombre)));
     const nota = h('input', { type: 'text', maxlength: 80, autocomplete: 'off', placeholder: 'Opcional', value: g.nota });
     const compartido = camposCompartido(importe, g);
     const palabra = h('input', { type: 'text', maxlength: 40, autocomplete: 'off', value: (g.nota || '').toLowerCase() });
@@ -360,9 +397,9 @@ export function formGasto() {
     const importe = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0,00' });
     const seleccion = categorias.some((c) => c.id === ultimaCategoria) ? ultimaCategoria : categorias[0].id;
     const categoria = h('select', null,
-      categorias.map((c) => h('option', { value: c.id, selected: c.id === seleccion }, `${c.emoji} ${c.nombre}`)));
+      categorias.map((c) => h('option', { value: c.id, selected: c.id === seleccion }, c.nombre)));
     const cuenta = h('select', null,
-      s.cuentas.map((c) => h('option', { value: c.id, selected: c.id === diaria }, c.emoji + ' ' + c.nombre)));
+      s.cuentas.map((c) => h('option', { value: c.id, selected: c.id === diaria }, c.nombre)));
     const nota = h('input', { type: 'text', maxlength: 80, autocomplete: 'off', placeholder: 'Opcional' });
     const compartido = camposCompartido(importe);
     const resumen = h('p', { class: 'anadidos', 'aria-live': 'polite', hidden: true });
@@ -409,7 +446,7 @@ export function formGasto() {
         sumaAnadidos += imp;
         resumen.hidden = false;
         btnCerrar.textContent = 'Terminar';
-        resumen.textContent = `✓ ${anadidos} ${anadidos === 1 ? 'gasto añadido' : 'gastos añadidos'} · ${euros(sumaAnadidos)}`;
+        resumen.textContent = `${anadidos} ${anadidos === 1 ? 'gasto añadido' : 'gastos añadidos'} · ${euros(sumaAnadidos)}`;
         importe.value = '';
         nota.value = '';
         compartido.vaciar();

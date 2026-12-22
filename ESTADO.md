@@ -1,5 +1,10 @@
 # Estado del proyecto (22-12-2026)
 
+## Rediseño "Grafito" (rama grafito, sin publicar)
+- Fase 1 de 6 hecha: aspecto nuevo en toda la app (letra Geist, grises y un solo azul, oscuro por defecto, iconos de línea) e Inicio nuevo: mes en una hoja, marca del día de hoy, "al día", categorías por cercanía al límite y últimos gastos. Tocar una categoría filtra Gastos.
+- Inicio ya no enseña el desglose de la nómina ni los quesitos. El color de cada categoría se guarda, pero no se ve.
+- La versión anterior está en la etiqueta "antes-de-grafito".
+
 ## Versión simple (la actual)
 - Al tocar la tarjeta de Inicio se ponen "Nómina", "Pasado a ahorro" y "Pasado a Imagin". "Para gastar" = nómina − ahorro − Imagin. Los meses siguientes copian los tres hasta que se cambien. Solo en diciembre de 2026 hay además un "Ajuste" opcional (suma o resta), que no se copia.
 - "Te quedan" = para gastar − gastos del mes pagados desde ING. Los de otras cuentas (Imagin) no restan y salen en la lista con "no resta".

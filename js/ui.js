@@ -1,4 +1,5 @@
 import { partesEuro, euros } from './format.js';
+import { icono, iconoCategoria } from './iconos.js';
 
 const PROPIEDADES = new Set(['value', 'checked', 'selected']);
 
@@ -36,7 +37,7 @@ export function abrirModal(titulo, contenido, { alCerrar } = {}) {
     h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': titulo },
       h('div', { class: 'modal-head' },
         h('h2', null, titulo),
-        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar', onclick: () => cerrar() }, '✕')),
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar', onclick: () => cerrar() }, icono('cerrar'))),
       typeof contenido === 'function' ? contenido(cerrar) : contenido));
   root.append(overlay);
   document.addEventListener('keydown', onKey);
@@ -89,12 +90,8 @@ export const burbuja = (cat, clase = '') => {
   return el;
 };
 
-/** Etiqueta de color con emoji y nombre de la categoría. */
-export const chip = (cat) => {
-  const el = h('span', { class: 'chip' }, h('span', { 'aria-hidden': 'true' }, cat?.emoji ?? '❔'), cat?.nombre ?? 'Sin categoría');
-  if (cat?.color) el.style.setProperty('--c', cat.color);
-  return el;
-};
+/** Icono y nombre de la categoría. */
+export const chip = (cat) => h('span', { class: 'chip' }, iconoCategoria(cat), h('span', null, cat?.nombre ?? 'Sin categoría'));
 
 /** Añade hijos a un elemento ignorando los vacíos (null, false) y aplanando listas. */
 export const anadir = (el, ...hijos) =>

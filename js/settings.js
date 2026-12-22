@@ -5,7 +5,7 @@ import { sumarArchivo, sinNovedades } from './importar.js';
 import { seccionCuenta } from './cuenta.js';
 import { seccionCategorias } from './categorias.js';
 import { seccionApplePay } from './ajustes-atajo.js';
-import { TEMAS, MODOS, temaActual, modoActual, aplicarTema, aplicarModo } from './tema.js';
+import { MODOS, modoActual, aplicarModo } from './tema.js';
 
 export function abrirAjustes() {
   let quitarCuenta = () => {};
@@ -57,10 +57,10 @@ export function abrirAjustes() {
       h('section', { class: 'settings-section' },
         h('h3', null, 'Datos'),
         h('div', { class: 'settings-actions' },
-          h('button', { class: 'btn btn-block', type: 'button', onclick: () => archivoGastos.click() }, '＋ Añadir gastos desde archivo'),
+          h('button', { class: 'btn btn-block', type: 'button', onclick: () => archivoGastos.click() }, 'Añadir gastos desde archivo'),
           archivoGastos,
-          h('button', { class: 'btn btn-block', type: 'button', onclick: exportar }, '⬇ Exportar JSON'),
-          h('button', { class: 'btn btn-block', type: 'button', onclick: () => archivo.click() }, '⬆ Importar JSON'),
+          h('button', { class: 'btn btn-block', type: 'button', onclick: exportar }, 'Exportar JSON'),
+          h('button', { class: 'btn btn-block', type: 'button', onclick: () => archivo.click() }, 'Importar JSON'),
           archivo),
         h('p', { class: 'nota-form' }, 'Añadir gastos los suma a los que ya tienes. Importar JSON reemplaza todo.')),
       applePay.nodo,
@@ -102,10 +102,9 @@ function exportar() {
   toast('Copia exportada');
 }
 
-/** Modo claro/oscuro y color principal (solo en este dispositivo). */
+/** Modo claro/oscuro (solo en este dispositivo). */
 function seccionApariencia() {
   const modo = modoActual();
-  const color = temaActual();
   return h('section', { class: 'settings-section' },
     h('h3', null, 'Apariencia'),
     h('fieldset', { class: 'elegir' },
@@ -113,15 +112,5 @@ function seccionApariencia() {
       h('div', { class: 'segmented', role: 'radiogroup' }, Object.entries(MODOS).map(([id, nombre]) =>
         h('label', null,
           h('input', { type: 'radio', name: 'modo', value: id, checked: id === modo, onchange: () => aplicarModo(id) }),
-          h('span', null, nombre))))),
-    h('fieldset', { class: 'elegir' },
-      h('legend', { class: 'setting-text' }, 'Color principal'),
-      h('div', { class: 'temas' }, Object.entries(TEMAS).map(([id, t]) => {
-        const lbl = h('label', { class: 'tema-opcion' },
-          h('input', { type: 'radio', name: 'tema', value: id, checked: id === color, onchange: () => aplicarTema(id) }),
-          h('i', { 'aria-hidden': 'true' }),
-          t.nombre);
-        lbl.style.setProperty('--c', t.color);
-        return lbl;
-      }))));
+          h('span', null, nombre))))));
 }

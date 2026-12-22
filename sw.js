@@ -6,6 +6,8 @@ const ASSETS = [
   'icons/icon.svg',
   'icons/icon-192.png',
   'icons/icon-512.png',
+  'fonts/geist.woff2',
+  'fonts/geist-OFL.txt',
   'css/base.css',
   'css/layout.css',
   'css/components.css',

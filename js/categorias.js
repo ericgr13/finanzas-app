@@ -1,7 +1,7 @@
 import { store, uid, COLORES_CATEGORIA } from './store.js';
 import { euros, parseEuros, centsToInput, mesLabel } from './format.js';
 import { h, abrirModal, confirmar, toast, campo, inputEuro, chip } from './ui.js';
-import { icono } from './iconos.js';
+import { icono, iconoCategoria } from './iconos.js';
 import { categoriasDeTipo, repartoMes, mesEditable, importeCat } from './calculos.js';
 import { mesSeleccionado } from './mes.js';
 
@@ -24,7 +24,7 @@ export function seccionCategorias() {
         ? h('ul', { class: 'list' }, categorias.map((c) => filaCategoria(c, ym, rep)))
         : h('p', { class: 'empty' }, 'Aún no hay categorías. Añade la primera (Comida, Ocio…).'),
       h('div', { class: 'settings-actions' },
-        h('button', { class: 'btn btn-block', type: 'button', onclick: () => formCategoria(null, ym, rep) }, '＋ Añadir categoría')));
+        h('button', { class: 'btn btn-block', type: 'button', onclick: () => formCategoria(null, ym, rep) }, 'Añadir categoría')));
   };
   pintar();
   return { nodo, quitar: store.subscribe(pintar) };
@@ -40,6 +40,7 @@ function filaCategoria(c, ym, rep) {
 function formCategoria(cat, ym, rep) {
   abrirModal(cat ? 'Editar categoría' : 'Nueva categoría', (cerrar) => {
     const usados = new Set(store.get().categorias.map((c) => c.color));
+    // El color se conserva en los datos, pero ya no se muestra.
     const colorInicial = cat?.color ?? COLORES_CATEGORIA.find((c) => !usados.has(c)) ?? COLORES_CATEGORIA[0];
     const emojiInicial = cat?.emoji ?? EMOJIS[0];
     const enLista = EMOJIS.includes(emojiInicial);
@@ -57,15 +58,12 @@ function formCategoria(cat, ym, rep) {
         vista();
       },
     });
-    const muestra = h('span', { class: 'chip chip-grande', 'aria-hidden': 'true' });
+    const muestra = h('span', { class: 'cat-muestra', 'aria-hidden': 'true' });
 
     const valor = (n) => form.querySelector(`input[name=${n}]:checked`)?.value;
     const emojiElegido = () => otroEmoji.value.trim() || valor('emoji') || EMOJIS[0];
     function vista() {
-      const color = valor('color') || colorInicial;
-      muestra.replaceChildren(h('span', null, emojiElegido()), nombre.value.trim() || 'Categoría');
-      muestra.style.setProperty('--c', color);
-      nombre.style.setProperty('--c', color);
+      muestra.replaceChildren(iconoCategoria({ icono: cat?.icono, nombre: nombre.value, emoji: emojiElegido() }));
     }
     nombre.addEventListener('input', vista);
 
@@ -77,7 +75,7 @@ function formCategoria(cat, ym, rep) {
         e.preventDefault();
         const n = nombre.value.trim();
         const imp = importe.value.trim() === '' ? 0 : parseEuros(importe.value);
-        const datos = { nombre: n, tipo: 'gasto', emoji: emojiElegido(), color: valor('color') || colorInicial };
+        const datos = { nombre: n, tipo: 'gasto', emoji: emojiElegido(), color: colorInicial };
         if (!n) return toast('Pon un nombre');
         if (Number.isNaN(imp)) return toast('Importe no válido');
         store.update((s) => {
@@ -90,15 +88,6 @@ function formCategoria(cat, ym, rep) {
       },
     },
       h('div', { class: 'cat-cabecera' }, nombre, muestra),
-      h('fieldset', { class: 'elegir' },
-        h('legend', { class: 'sr-only' }, 'Color'),
-        h('div', { class: 'tira-colores' }, COLORES_CATEGORIA.map((c) => {
-          const lbl = h('label', { class: 'color-opcion' },
-            h('input', { type: 'radio', name: 'color', value: c, checked: c === colorInicial, 'aria-label': `Color ${c}` }),
-            h('span', { 'aria-hidden': 'true' }, icono('check')));
-          lbl.style.setProperty('--c', c);
-          return lbl;
-        }))),
       campo(`Presupuesto en ${mesLabel(ym)}`, inputEuro(importe, true), 'cat-importe'),
       h('fieldset', { class: 'field elegir' },
         h('legend', { class: 'field-label' }, 'Icono'),

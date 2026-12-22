@@ -39,7 +39,7 @@ export function seccionApplePay() {
     return h('div', null,
       h('p', { class: `setting-text${clave.creada ? ' sync-ok' : clave.error ? ' sync-error' : ''}` }, texto),
       puede && h('div', { class: 'settings-actions' },
-        h('button', { class: 'btn btn-block', type: 'button', onclick: crearClave }, clave.creada ? '🔑 Cambiar la clave' : '🔑 Crear clave'),
+        h('button', { class: 'btn btn-block', type: 'button', onclick: crearClave }, clave.creada ? 'Cambiar la clave' : 'Crear clave'),
         clave.creada && h('button', { class: 'btn btn-block', type: 'button', onclick: desactivar }, 'Desactivar el atajo')));
   }
 
@@ -97,8 +97,8 @@ async function copiar(texto) {
   }
 }
 
-const nombreCuenta = (c) => (c ? `${c.emoji} ${c.nombre}` : 'Cuenta borrada');
-const nombreCat = (c) => (c ? `${c.emoji} ${c.nombre}` : 'Categoría borrada');
+const nombreCuenta = (c) => (c ? c.nombre : 'Cuenta borrada');
+const nombreCat = (c) => (c ? c.nombre : 'Categoría borrada');
 
 function filaEquivalencia(izquierda, derecha, alBorrar, etiqueta) {
   return h('li', { class: 'equivalencia' },

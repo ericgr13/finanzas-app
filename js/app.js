@@ -5,7 +5,6 @@ import { auth } from './auth.js';
 import { iniciarSync } from './sync.js';
 import { iniciarAtajo } from './atajo.js';
 import { toast } from './ui.js';
-import { icono } from './iconos.js';
 import { iniciarTema } from './tema.js';
 import resumen from './views/resumen.js';
 import gastos from './views/gastos.js';
@@ -22,12 +21,7 @@ const retornoLogin = auth.leerRetorno();
 iniciarNav(document.getElementById('barra'));
 iniciarRouter({
   main: document.getElementById('vista'),
-  titulo: document.getElementById('titulo'),
 });
-
-const btnAjustes = document.getElementById('btn-ajustes');
-btnAjustes.append(icono('ajustes'));
-btnAjustes.addEventListener('click', abrirAjustes);
 
 iniciarSync();
 iniciarAtajo();

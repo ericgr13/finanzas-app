@@ -5,7 +5,7 @@ import { h, confirmar, toast } from './ui.js';
 const TEXTOS = {
   inactivo: '',
   sincronizando: 'Sincronizando…',
-  ok: '✓ Todo guardado en la nube',
+  ok: 'Todo guardado en la nube',
   pendiente: 'Hay cambios por subir',
   'sin-conexion': 'Sin conexión: se subirá al volver',
   conflicto: 'Falta elegir qué datos conservar',

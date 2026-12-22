@@ -30,6 +30,7 @@
   color: var(--muted);
 }
 
+.cabecera-nota { font-size: 13px; line-height: 17px; color: var(--muted); }
 .cabecera-acciones { display: flex; align-items: center; gap: 20px; }
 
 .mes-btn {

@@ -6,6 +6,7 @@ import { alCambiarVista, refrescar } from '../router.js';
 import { mesSeleccionado, selectorMes, irAMes } from '../mes.js';
 import { ponerRegla, normalizar } from '../atajo.js';
 import { calcularRedondeo, categoriasDeTipo, gastosDelMes, mesDe, cuentaDiaria, miParte, yaCobrado, meDebenDe, parteIgual, pendientesDeCobro, sumar, teQuedan } from '../calculos.js';
+import { cuadrar, textoCuadrado } from './cuadrar.js';
 
 let ultimaCategoria = null;
 let ultimaFecha = null; // se mantiene entre gastos (para apuntar la semana de golpe)
@@ -48,11 +49,17 @@ export default {
     const cuentas = new Map(s.cuentas.map((c) => [c.id, c]));
     cuentas.delete(cuentaDiaria(s)?.id); // solo se marca lo que no sale de ING
 
+    // Se cuadra este mes. En otro mes se ve cuál es, y desde ahí se cambia.
+    const esteMes = mes === mesActual();
+    const sePuedeCuadrar = esteMes && teQuedan(s, mes).importe != null;
+    const cuadrado = busqueda == null && sePuedeCuadrar && textoCuadrado();
     const cabecera = h('header', { class: 'cabecera' },
-      h('h1', null, 'Movimientos'),
+      h('div', null, h('h1', null, 'Movimientos'), cuadrado && h('p', { class: 'cabecera-nota' }, cuadrado)),
       h('div', { class: 'cabecera-acciones' },
         h('button', { class: 'cab-btn', type: 'button', 'aria-label': 'Buscar', 'aria-expanded': busqueda != null ? 'true' : 'false', onclick: alternarBusqueda }, icono('lupa')),
-        busqueda == null && selectorMes())); // la lupa busca en todos los meses
+        busqueda == null && (sePuedeCuadrar // la lupa busca en todos los meses
+          ? h('button', { class: 'cuadrar-btn', type: 'button', onclick: cuadrar }, 'Cuadrar')
+          : selectorMes())));
 
     if (busqueda != null) {
       anadir(el, cabecera, buscador(s, porId, cuentas));
@@ -75,24 +82,28 @@ export default {
 
     anadir(el,
       cabecera,
-      teDeben(s, porId),
+      teDeben(s),
       porRevisar(s, porId, cuentas),
       listaMovimientos(mezclar(delMes, s.ingresos.filter((i) => mesDe(i.fecha) === mes)), porId, cuentas));
   },
 };
 
 /** Tarjeta "Te deben" con el total pendiente, de cualquier mes. Al tocarla, los gastos por cobrar. */
-function teDeben(s, porId) {
+function teDeben(s) {
   const lista = pendientesDeCobro(s);
   if (!lista.length) return null;
   const total = sumar(lista, meDebenDe);
-  return h('button', {
-    class: 'te-deben', type: 'button',
-    // Con uno solo, directamente a ese gasto.
-    onclick: () => (lista.length === 1 ? dividirGasto(lista[0]) : listaPorCobrar(lista, porId)),
-  },
+  return h('button', { class: 'te-deben', type: 'button', onclick: verPendientes },
     h('span', null, `Te deben de ${lista.length} ${lista.length === 1 ? 'gasto' : 'gastos'}`),
     h('strong', { class: 'num' }, euros(total)));
+}
+
+/** Los gastos por cobrar. Con uno solo, directamente a ese gasto. */
+export function verPendientes() {
+  const s = store.get();
+  const lista = pendientesDeCobro(s);
+  if (lista.length === 1) dividirGasto(lista[0]);
+  else if (lista.length) listaPorCobrar(lista, new Map(s.categorias.map((c) => [c.id, c])));
 }
 
 function listaPorCobrar(lista, porId) {
@@ -283,9 +294,11 @@ function destinos(s) {
 
 export const formGasto = () => hojaMovimiento();
 export const formEditar = (g) => hojaMovimiento({ g });
+/** Al cuadrar: un gasto de hoy con lo que falta. Sin redondeo, porque lo que falta en el banco ya lo lleva dentro. */
+export const anadirQueFalta = (importe) => hojaMovimiento({ falta: importe });
 
 /** Hoja para añadir un gasto o un ingreso o, si se le pasa uno (g: gasto, i: ingreso), editarlo o borrarlo. */
-function hojaMovimiento({ g = null, i = null } = {}) {
+function hojaMovimiento({ g = null, i = null, falta = 0 } = {}) {
   const original = g ?? i;
   let esIngreso = !!i;
   const s = store.get();
@@ -298,11 +311,11 @@ function hojaMovimiento({ g = null, i = null } = {}) {
   const mes = mesSeleccionado();
   const mesInicial = original && mesDe(original.fecha); // g cambia al guardar
   // La fecha elegida se mantiene para el siguiente gasto.
-  let fecha = original?.fecha ?? ultimaFecha ?? (mes === mesActual() ? hoyISO() : `${mes}-01`);
-  let texto = original ? centsToInput(original.importe) : '';
+  let fecha = falta ? hoyISO() : original?.fecha ?? ultimaFecha ?? (mes === mesActual() ? hoyISO() : `${mes}-01`);
+  let texto = original || falta ? centsToInput(original?.importe ?? falta) : '';
   let categoriaId = g ? actual?.id ?? null : categorias.some((c) => c.id === ultimaCategoria) ? ultimaCategoria : null;
   const opciones = origenes(s);
-  let origen = Math.max(0, g ? opciones.findIndex((o) => o.cuentaId === g.cuentaId && (!s.ajustes.redondeoING || o.ing === !!g.ing)) : 0);
+  let origen = Math.max(0, g ? opciones.findIndex((o) => o.cuentaId === g.cuentaId && (!s.ajustes.redondeoING || o.ing === !!g.ing)) : falta ? opciones.findIndex((o) => !o.ing) : 0);
   const cuentasDestino = destinos(s);
   let destinoId = i?.cuentaId ?? cuentasDestino[0]?.id;
   let reparto = repartoDe(g);

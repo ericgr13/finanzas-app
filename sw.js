@@ -34,6 +34,7 @@ const ASSETS = [
   'js/views/resumen.js',
   'js/views/gastos.js',
   'js/views/cobro.js',
+  'js/views/cuadrar.js',
 ];
 
 self.addEventListener('install', (e) => {

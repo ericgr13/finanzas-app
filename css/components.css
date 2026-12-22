@@ -779,6 +779,23 @@ button.objetivo:active { opacity: 0.75; }
 .cobro-pie { position: sticky; bottom: 0; margin-top: auto; padding: 4px 0 max(16px, env(safe-area-inset-bottom)); background: var(--bg); }
 .cobro-pie .btn { min-height: 56px; background: var(--text); color: var(--bg); font-size: 17px; font-weight: 600; }
 
+/* ---------- Cuadrar con el banco (pantalla completa) ---------- */
+.cuadrar-btn { height: 44px; padding: 0; border: 0; background: none; color: var(--primary); font-size: 15px; font-weight: 500; }
+.cuadrar-saldo { display: block; margin: clamp(12px, 100dvh - 700px, 28px) 0 14px; font-size: 15px; color: var(--muted); }
+.cuadrar-saldo > span { display: flex; align-items: baseline; gap: 6px; margin-top: 4px; border-bottom: 2px solid var(--primary); font-size: 60px; line-height: 76px; font-weight: 500; letter-spacing: -0.04em; white-space: nowrap; }
+.cuadrar-saldo input { color: var(--text); }
+.cuadrar-saldo input:focus { outline: none; }
+.cuadrar-saldo input::placeholder { color: var(--muted); }
+.cuadrar-saldo input[aria-invalid] { color: var(--danger); }
+.cuadrar-saldo small { font-size: 32px; }
+.cuadrar-resultado { margin-top: clamp(8px, 100dvh - 700px, 28px); padding: clamp(18px, 100dvh - 700px, 22px) 22px; border-radius: 22px; background: var(--card); }
+.cuadrar-resultado strong { display: block; font-size: 22px; line-height: 28px; font-weight: 500; letter-spacing: -0.015em; }
+.cuadrar-resultado p { margin-top: 8px; line-height: 23px; color: var(--barra-categoria); }
+.cuadrar-deben { min-height: 44px; margin-top: 4px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 14px; text-align: left; }
+.cuadrar-pie { position: sticky; bottom: 0; display: flex; flex-direction: column; gap: 10px; margin-top: auto; padding: 12px 0 max(16px, env(safe-area-inset-bottom)); background: var(--bg); }
+.cuadrar-pie .btn { flex: none; min-height: 56px; background: var(--tecla); font-size: 17px; font-weight: 500; }
+.cuadrar-pie .btn-primary { background: var(--primary); font-weight: 600; }
+
 /* ---------- Toast ---------- */
 #toast-root {
   position: fixed;

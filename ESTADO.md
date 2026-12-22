@@ -3,9 +3,10 @@
 ## Rediseño "Grafito" (rama grafito, sin publicar)
 - Fase 1 hecha: aspecto nuevo en toda la app (letra Geist, grises y un solo azul, oscuro por defecto, iconos de línea) e Inicio nuevo: mes en una hoja, marca del día de hoy, "al día", categorías por cercanía al límite y últimos gastos. Tocar una categoría filtra Gastos.
 - Fase 2 hecha: añadir y editar un gasto en una hoja con teclado propio, categorías por uso, "ING con tarjeta" (con redondeo, si está activado) o "por Bizum", y borrar con "Deshacer".
-- Fase 3 hecha: tarjeta "Te deben", total de cada día (solo mi parte), lupa (busca en todos los meses) y "Dividir" entre 2 y 10 o a mano, con lo cobrado a trozos (`cobradoImporte`, solo si falta algo por cobrar). "Cuadrar" llega en la fase 5; hasta entonces en Gastos sigue el selector de mes.
+- Fase 3 hecha: tarjeta "Te deben", total de cada día (solo mi parte), lupa (busca en todos los meses) y "Dividir" entre 2 y 10 o a mano, con lo cobrado a trozos (`cobradoImporte`, solo si falta algo por cobrar).
 - Fase 4 hecha: "Te quedan" arrastra lo que sobró del mes anterior (calculado siempre al momento, no se guarda) y resta los redondeos de ING. La nómina de un mes no cuenta hasta repartirla: pantalla completa al tocar "Te quedan" o con el botón "Repartir la nómina de…", que sale si el mes no está empezado. Vuelve a Ajustes el "Redondeo de ING".
 - Fase 4b hecha: la hoja del + tiene Gasto e Ingreso. Un ingreso a ING suma en "Te quedan" (y se arrastra al mes siguiente); a otra cuenta, no. No cuentan en categorías ni en el total del día. La pestaña Gastos se llama ahora Movimientos.
+- Fase 5 hecha: "Cuadrar" (en Movimientos, sustituye al selector de mes en el mes en curso; el mes se cambia en Inicio) compara el saldo del banco con "Te quedan". Si falta, se añade el gasto (sin redondeo) o se guarda en "Otros"; si sobra, va al ajuste del mes (si no está empezado, al del último mes repartido). Solo se guarda el día en que cuadró, en este dispositivo.
 - Inicio ya no enseña el desglose de la nómina ni los quesitos. El color de cada categoría se guarda, pero no se ve.
 - La versión anterior está en la etiqueta "antes-de-grafito".
 

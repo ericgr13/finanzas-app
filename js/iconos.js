@@ -15,6 +15,8 @@ const TRAZOS = {
   abajo: '<path d="M6 9l6 6 6-6"/>',
   izquierda: '<path d="M15 6l-6 6 6 6"/>',
   derecha: '<path d="M9 6l6 6-6 6"/>',
+  personas: '<path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-3.5 2.8-6 6.5-6s6.5 2.5 6.5 6M16 4.500a3.500 3.500 0 0 1 0 6M18.500 14.500c1.900.9 3 2.900 3 5.500"/>',
+  retroceso: '<path d="M9 6h12v12H9l-6-6zM12 9.500l5 5M17 9.500l-5 5"/>',
   cerrar: '<path d="M6 6l12 12M18 6 6 18"/>',
   movimientos: '<rect x="4" y="3.5" width="16" height="17" rx="3"/><path d="M8 8.5h8M8 12h8M8 15.5h5"/>',
   plan: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',

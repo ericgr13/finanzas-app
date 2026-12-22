@@ -1,11 +1,11 @@
 import { store, uid } from '../store.js';
 import { euros, eurosCorto, parseEuros, centsToInput, hoyISO, isoDe, mesActual, etiquetaDia } from '../format.js';
-import { h, anadir, abrirModal, confirmar, toast, campo, inputEuro, dinero } from '../ui.js';
+import { h, anadir, abrirModal, toast, campo, inputEuro, dinero } from '../ui.js';
 import { icono, iconoCategoria } from '../iconos.js';
 import { alCambiarVista, refrescar } from '../router.js';
 import { mesSeleccionado, selectorMes, irAMes } from '../mes.js';
 import { ponerRegla } from '../atajo.js';
-import { calcularRedondeo, categoriasDeTipo, gastosDelMes, mesDe, cuentaDiaria, miParte, pendientesDeCobro, sumar } from '../calculos.js';
+import { calcularRedondeo, categoriasDeTipo, gastosDelMes, mesDe, cuentaDiaria, miParte, pendientesDeCobro, sumar, teQuedan } from '../calculos.js';
 
 let ultimaCategoria = null;
 let ultimaFecha = null; // se mantiene entre gastos (para apuntar la semana de golpe)
@@ -102,73 +102,6 @@ function cobrar(g, nombre) {
       }, 'Ya me lo han pagado'))));
 }
 
-/**
- * Parte del formulario para gastos compartidos: "Me devuelven", botón ÷, "Tu parte" y "Ya me lo han pagado".
- * leer() → { devuelven, cobrado } o null si no es válido (y avisa).
- */
-function camposCompartido(importe, g = {}) {
-  let personas = 0; // si se calculó con ÷, se recalcula al cambiar el importe
-  const devuelven = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: 'Opcional', value: g.devuelven ? centsToInput(g.devuelven) : '' });
-  const cobrado = h('input', { type: 'checkbox', checked: !!g.cobrado });
-  const parte = h('p', { class: 'tu-parte', 'aria-live': 'polite' });
-  const valor = () => (devuelven.value.trim() === '' ? 0 : parseEuros(devuelven.value));
-
-  function actualizar() {
-    const imp = parseEuros(importe.value);
-    if (personas && imp > 0) devuelven.value = centsToInput(imp - Math.round(imp / personas));
-    const d = valor();
-    cobrado.disabled = !(d > 0);
-    if (!(d > 0)) cobrado.checked = false;
-    parte.hidden = !(d > 0 && imp > 0);
-    parte.textContent = d > imp ? 'No te pueden devolver más que el importe' : `Tu parte: ${euros(imp - d)}`;
-  }
-  importe.addEventListener('input', actualizar);
-  devuelven.addEventListener('input', () => { personas = 0; actualizar(); });
-
-  function dividir() {
-    if (!(parseEuros(importe.value) > 0)) return toast('Pon antes el importe');
-    const cuantas = h('input', { type: 'text', inputmode: 'numeric', maxlength: 2, autocomplete: 'off', placeholder: '2' });
-    abrirModal('Dividir el gasto', (cerrar) => h('form', {
-      class: 'form',
-      novalidate: true,
-      onsubmit: (e) => {
-        e.preventDefault();
-        const n = Number(cuantas.value.trim());
-        if (!Number.isInteger(n) || n < 2) return toast('Pon 2 personas o más');
-        personas = n;
-        actualizar();
-        cerrar();
-      },
-    },
-      campo('¿Entre cuántas personas, contándote a ti?', cuantas, 'dividir-personas'),
-      h('div', { class: 'form-actions' },
-        h('button', { class: 'btn', type: 'button', onclick: cerrar }, 'Cancelar'),
-        h('button', { class: 'btn btn-primary', type: 'submit' }, 'Calcular'))));
-    cuantas.focus();
-  }
-
-  actualizar();
-  return {
-    nodos: [
-      campo('Me devuelven', h('div', { class: 'con-boton' }, inputEuro(devuelven),
-        h('button', { class: 'btn', type: 'button', 'aria-label': 'Dividir entre varias personas', onclick: dividir }, '÷')), 'gasto-devuelven'),
-      parte,
-      h('label', { class: 'check' }, cobrado, 'Ya me lo han pagado'),
-    ],
-    leer() {
-      const d = valor();
-      if (Number.isNaN(d)) { toast('"Me devuelven" no es válido'); return null; }
-      if (d > parseEuros(importe.value)) { toast('No te pueden devolver más que el importe'); return null; }
-      return { devuelven: d, cobrado: d > 0 && cobrado.checked };
-    },
-    vaciar() {
-      personas = 0;
-      devuelven.value = '';
-      actualizar();
-    },
-  };
-}
-
 /** Gastos del mes agrupados por día (más recientes primero). */
 function listaGastos(gastos, porId, cuentas) {
   if (!gastos.length) {
@@ -216,95 +149,309 @@ function filaGasto(g, cat, cuenta, conFecha = false) {
     h('span', { class: 'row-end num' }, euros(g.importe)),
   ];
   return h('li', { class: 'row' },
-    h('button', { class: 'row-main', type: 'button', 'aria-label': `Editar ${g.nota || cat?.nombre || 'gasto'}, ${euros(g.importe)}`, onclick: () => formEditar(g) }, info),
-    h('button', { class: 'icon-btn danger', type: 'button', 'aria-label': 'Borrar gasto', onclick: () => borrarGasto(g) }, icono('papelera')));
+    h('button', { class: 'row-main', type: 'button', 'aria-label': `Editar ${g.nota || cat?.nombre || 'gasto'}, ${euros(g.importe)}`, onclick: () => formEditar(g) }, info));
 }
 
-/** Editar o borrar un gasto. En los de Apple Pay, además, se puede recordar la categoría para ese comercio. */
-export function formEditar(g) {
+/* ---------- Añadir y editar un gasto ---------- */
+
+const DIAS_DE_USO = 60; // para ordenar las categorías por las que más se usan
+const EN_CUADRICULA = 8; // si hay más, la última casilla es "Más"
+const MAX_ENTEROS = 6;
+
+/** Categorías de gasto, las más usadas en los últimos 60 días primero. */
+function categoriasPorUso(s) {
+  const d = new Date();
+  d.setDate(d.getDate() - DIAS_DE_USO);
+  const desde = isoDe(d);
+  const usos = new Map();
+  for (const g of s.gastos) if (g.fecha >= desde) usos.set(g.categoriaId, (usos.get(g.categoriaId) || 0) + 1);
+  return categoriasDeTipo(s, 'gasto').sort((a, b) => (usos.get(b.id) || 0) - (usos.get(a.id) || 0));
+}
+
+/** Primera palabra del nombre ("Supermercado" no cabe). */
+const nombreCorto = (c) => {
+  const palabra = c.nombre.trim().split(/\s+/)[0];
+  return /^supermercados?$/i.test(palabra) ? 'Súper' : palabra;
+};
+
+/** De dónde puede salir un gasto. Con el redondeo activado, ING se separa en tarjeta (con redondeo) y Bizum (sin él). */
+function origenes(s) {
+  const diaria = cuentaDiaria(s);
+  const otras = s.cuentas.filter((c) => c !== diaria).map((c) => ({ cuentaId: c.id, ing: false, texto: c.nombre }));
+  if (!diaria) return otras;
+  if (!s.ajustes.redondeoING) return [{ cuentaId: diaria.id, ing: false, texto: diaria.nombre }, ...otras];
+  return [
+    { cuentaId: diaria.id, ing: true, texto: `${diaria.nombre} con tarjeta` },
+    { cuentaId: diaria.id, ing: false, texto: `${diaria.nombre} por Bizum` },
+    ...otras,
+  ];
+}
+
+export const formGasto = () => hojaGasto();
+export const formEditar = (g) => hojaGasto(g);
+
+/** Hoja para añadir un gasto o, si se le pasa uno, editarlo o borrarlo. */
+function hojaGasto(g = null) {
   const s = store.get();
-  const diaria = cuentaDiaria(s)?.id;
-  const actual = s.categorias.find((c) => c.id === g.categoriaId);
-  // Si su categoría ya no existe (o es de otro tipo) se puede dejar como está.
-  const categorias = categoriasDeTipo(s, 'gasto');
-  if (actual && !categorias.includes(actual)) categorias.push(actual);
-  const mesInicial = mesDe(g.fecha); // g cambia al guardar
-  let fecha = g.fecha;
+  const categorias = categoriasPorUso(s);
+  const actual = g && s.categorias.find((c) => c.id === g.categoriaId);
+  // Si su categoría es de otro tipo, se puede dejar como está.
+  if (actual && !categorias.includes(actual)) categorias.unshift(actual);
+  if (!categorias.length) return toast('Primero crea una categoría en Ajustes');
 
-  abrirModal('Editar gasto', (cerrar) => {
-    const importe = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0,00', value: centsToInput(g.importe) });
-    const categoria = h('select', null,
-      !actual && h('option', { value: '', selected: true }, 'Sin categoría'),
-      categorias.map((c) => h('option', { value: c.id, selected: c === actual }, c.nombre)));
-    const cuenta = h('select', null,
-      s.cuentas.map((c) => h('option', { value: c.id, selected: c.id === g.cuentaId }, c.nombre)));
-    const nota = h('input', { type: 'text', maxlength: 80, autocomplete: 'off', placeholder: 'Opcional', value: g.nota });
-    const compartido = camposCompartido(importe, g);
-    const palabra = h('input', { type: 'text', maxlength: 40, autocomplete: 'off', value: (g.nota || '').toLowerCase() });
-    const recordar = h('input', { type: 'checkbox', checked: !!g.revisar });
-    palabra.disabled = !recordar.checked;
-    recordar.addEventListener('change', () => { palabra.disabled = !recordar.checked; });
+  const mes = mesSeleccionado();
+  const mesInicial = g && mesDe(g.fecha); // g cambia al guardar
+  // La fecha elegida se mantiene para el siguiente gasto.
+  let fecha = g?.fecha ?? ultimaFecha ?? (mes === mesActual() ? hoyISO() : `${mes}-01`);
+  let texto = g ? centsToInput(g.importe) : '';
+  let categoriaId = g ? actual?.id ?? null : categorias.some((c) => c.id === ultimaCategoria) ? ultimaCategoria : null;
+  const opciones = origenes(s);
+  let origen = Math.max(0, g ? opciones.findIndex((o) => o.cuentaId === g.cuentaId && (!s.ajustes.redondeoING || o.ing === !!g.ing)) : 0);
+  const sinDividir = () => ({ devuelven: 0, cobrado: false, personas: 0 });
+  let reparto = g?.devuelven ? { devuelven: g.devuelven, cobrado: !!g.cobrado, personas: 0 } : sinDividir();
+  let desplegadas = false;
 
-    return h('form', {
-      class: 'form',
-      novalidate: true,
-      onsubmit: (e) => {
-        e.preventDefault();
-        const imp = parseEuros(importe.value);
-        const p = palabra.value.trim();
-        const conRegla = g.auto && recordar.checked;
-        if (!(imp > 0)) return toast('Importe no válido');
-        const { devuelven, cobrado } = compartido.leer() ?? {};
-        if (devuelven == null) return;
-        if (conRegla && !categoria.value) return toast('Elige una categoría');
-        if (conRegla && !p) return toast('Escribe la palabra del comercio');
-        let existe = false;
-        let otros = 0;
-        store.update((st) => {
-          const x = st.gastos.find((y) => y.id === g.id);
-          if (!x) return;
-          existe = true;
-          const cambiaCuenta = x.cuentaId !== cuenta.value;
-          if (cambiaCuenta || x.importe !== imp) {
-            // El redondeo no se muestra, pero se mantiene al día.
-            x.ing = cuenta.value === diaria && (cambiaCuenta ? st.ajustes.redondeoING : x.ing);
-            x.redondeo = x.ing ? calcularRedondeo(imp, st.ajustes.multiplicadorING) : 0;
-          }
-          Object.assign(x, { importe: imp, fecha, categoriaId: categoria.value || null, cuentaId: cuenta.value, nota: nota.value.trim() });
-          if (devuelven) Object.assign(x, { devuelven, cobrado });
-          else { delete x.devuelven; delete x.cobrado; }
-          if (x.categoriaId) delete x.revisar;
-          if (conRegla) otros = ponerRegla(st, p, categoria.value);
+  const importe = () => parseEuros(texto.replace(/,$/, '')) || 0;
+
+  /* --- Piezas --- */
+  const quedan = h('span', { class: 'num' });
+  const cifra = h('p', { class: 'hoja-cifra', 'aria-live': 'polite' });
+  const concepto = h('input', {
+    type: 'text', class: 'hoja-concepto', id: 'gasto-concepto', maxlength: 80, autocomplete: 'off', enterkeyhint: 'done',
+    placeholder: 'Añadir concepto', 'aria-label': 'Concepto', value: g?.nota ?? '',
+  });
+  const cuadricula = h('div', { class: 'hoja-categorias', role: 'group', 'aria-label': 'Categoría' });
+  const origenTexto = h('span');
+  const origenSelect = h('select', {
+    'aria-label': 'De dónde sale',
+    onchange: (e) => { origen = Number(e.target.value); e.target.blur(); pintar(); },
+  }, opciones.map((o, i) => h('option', { value: String(i), selected: i === origen }, o.texto)));
+  const dividirTexto = h('span');
+  const btnGuardar = h('button', { class: 'btn btn-primary', type: 'button', onclick: () => guardar(false) }, 'Guardar');
+  const btnOtro = !g && h('button', { class: 'btn', type: 'button', 'data-nativo': true, onclick: () => guardar(true) }, 'Guardar y otro');
+
+  // Apple Pay: recordar la categoría para ese comercio
+  const recordar = h('input', { type: 'checkbox', checked: !!g?.revisar, onchange: () => { palabra.disabled = !recordar.checked; } });
+  const palabra = h('input', { type: 'text', id: 'gasto-palabra', maxlength: 40, autocomplete: 'off', 'aria-label': 'Palabra del comercio', value: (g?.nota || '').toLowerCase() });
+  palabra.disabled = !recordar.checked;
+
+  /* --- Pintar --- */
+  function pintar() {
+    const [entero = '', decimales] = texto.split(',');
+    const visible = (entero || '0').replace(/\B(?=(\d{3})+$)/g, '.') + (decimales != null ? `,${decimales}` : '');
+    cifra.replaceChildren(visible, h('small', null, ' €'));
+    cifra.classList.toggle('vacia', !texto);
+    cifra.classList.toggle('larga', visible.length > 7);
+
+    const resto = teQuedan(store.get(), mesDe(fecha));
+    quedan.textContent = resto.importe == null ? '' : `Te quedan ${resto.queda < 0 ? '−' : ''}${euros(Math.abs(resto.queda))}`;
+    origenTexto.textContent = opciones[origen]?.texto ?? '';
+    if (reparto.personas > 1) reparto.devuelven = importe() - Math.round(importe() / reparto.personas);
+    dividirTexto.textContent = reparto.devuelven > 0 && importe() >= reparto.devuelven ? `Tu parte ${euros(importe() - reparto.devuelven)}` : 'Dividir';
+    const listo = importe() > 0 && categoriaId != null;
+    btnGuardar.disabled = !listo;
+    if (btnOtro) btnOtro.disabled = !listo;
+    for (const b of cuadricula.children) if (b.dataset.id) b.setAttribute('aria-pressed', b.dataset.id === categoriaId ? 'true' : 'false');
+  }
+
+  function pintarCategorias() {
+    let lista = categorias;
+    const conMas = !desplegadas && categorias.length > EN_CUADRICULA;
+    if (conMas) {
+      lista = categorias.slice(0, EN_CUADRICULA - 1);
+      const elegida = categorias.find((c) => c.id === categoriaId);
+      if (elegida && !lista.includes(elegida)) lista[lista.length - 1] = elegida; // la elegida siempre se ve
+    }
+    cuadricula.replaceChildren(
+      ...lista.map((c) => h('button', {
+        class: 'hoja-categoria', type: 'button', 'data-id': c.id, 'aria-label': c.nombre,
+        onclick: () => { categoriaId = c.id; pintar(); },
+      }, iconoCategoria(c), h('span', null, nombreCorto(c)))),
+      ...(conMas ? [h('button', { class: 'hoja-categoria', type: 'button', 'aria-label': 'Ver todas las categorías', onclick: () => { desplegadas = true; pintarCategorias(); pintar(); } },
+        icono('abajo'), h('span', null, 'Más'))] : []));
+  }
+
+  function pulsar(tecla) {
+    if (tecla === 'borrar') texto = texto.slice(0, -1);
+    else if (tecla === ',') { if (!texto.includes(',')) texto = `${texto || '0'},`; }
+    else {
+      const [entero, decimales] = texto.split(',');
+      if (decimales != null ? decimales.length >= 2 : entero.length >= MAX_ENTEROS) return;
+      texto = texto === '0' ? tecla : texto + tecla;
+    }
+    pintar();
+  }
+
+  function dividir() {
+    if (!importe()) return toast('Pon antes el importe');
+    formDividir(importe(), reparto, (r) => { reparto = r; pintar(); });
+  }
+
+  let cerrarHoja;
+
+  function guardar(otro) {
+    const imp = importe();
+    if (!(imp > 0) || categoriaId == null) return;
+    const { devuelven } = reparto;
+    if (devuelven > imp) return toast('No te pueden devolver más que el importe');
+    const o = opciones[origen];
+    const nota = concepto.value.trim();
+    const p = palabra.value.trim();
+    const conRegla = g?.auto && recordar.checked;
+    if (conRegla && !p) return toast('Escribe la palabra del comercio');
+
+    if (!g) {
+      ultimaCategoria = categoriaId;
+      store.update((st) => {
+        st.gastos.push({
+          id: uid('g'), fecha, importe: imp, categoriaId, cuentaId: o.cuentaId, nota,
+          ing: o.ing,
+          redondeo: o.ing ? calcularRedondeo(imp, st.ajustes.multiplicadorING) : 0,
+          ...(devuelven > 0 ? { devuelven, cobrado: reparto.cobrado } : {}),
         });
-        cerrar();
-        if (!existe) return toast('Este gasto ya no existe');
-        // Si pasa a otro mes, se enseña ese mes.
-        if (mesDe(fecha) !== mesInicial) irAMes(mesDe(fecha));
-        toast(otros ? `Guardado · ${otros} más con la misma categoría` : 'Guardado');
-      },
-    },
-      h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Día'), selectorDia(fecha, (iso) => { fecha = iso; })),
-      campo('Importe', inputEuro(importe, true), 'editar-importe'),
-      compartido.nodos,
-      campo('Categoría', categoria, 'editar-categoria'),
-      campo('Pagado desde', cuenta, 'editar-cuenta'),
-      campo('Nota', nota, 'editar-nota'),
-      g.auto && [
-        h('label', { class: 'check' }, recordar, 'Recordar la categoría para los próximos pagos en este comercio'),
-        campo('Palabra del comercio', palabra, 'editar-palabra'),
-      ],
-      h('div', { class: 'form-actions' },
-        h('button', { class: 'btn btn-danger', type: 'button', onclick: async () => { if (await borrarGasto(g)) cerrar(); } }, 'Borrar'),
-        h('button', { class: 'btn btn-primary', type: 'submit' }, 'Guardar')));
+      });
+      if (mesDe(fecha) !== mesSeleccionado()) irAMes(mesDe(fecha));
+      if (!otro) {
+        cerrarHoja();
+        return toast('Gasto añadido');
+      }
+      // Sigue abierta con el mismo día, cuenta y categoría.
+      texto = '';
+      concepto.value = '';
+      reparto = sinDividir();
+      pintar();
+      return toast(`Añadido: ${euros(imp)} · ${etiquetaDia(fecha)}`);
+    }
+
+    let existe = false;
+    let otros = 0;
+    store.update((st) => {
+      const x = st.gastos.find((y) => y.id === g.id);
+      if (!x) return;
+      existe = true;
+      // Con el redondeo desactivado no se elige tarjeta o Bizum: si la cuenta no cambia, se queda como estaba.
+      const ing = !st.ajustes.redondeoING && x.cuentaId === o.cuentaId ? !!x.ing : o.ing;
+      if (ing !== !!x.ing || x.importe !== imp) x.redondeo = ing ? calcularRedondeo(imp, st.ajustes.multiplicadorING) : 0;
+      Object.assign(x, { importe: imp, fecha, categoriaId, cuentaId: o.cuentaId, nota, ing });
+      if (devuelven > 0) Object.assign(x, { devuelven, cobrado: reparto.cobrado });
+      else { delete x.devuelven; delete x.cobrado; }
+      delete x.revisar;
+      if (conRegla) otros = ponerRegla(st, p, categoriaId);
+    });
+    cerrarHoja();
+    if (!existe) return toast('Este gasto ya no existe');
+    if (mesDe(fecha) !== mesInicial) irAMes(mesDe(fecha)); // si pasa a otro mes, se enseña ese mes
+    toast(otros ? `Guardado · ${otros} más con la misma categoría` : 'Guardado');
+  }
+
+  /* --- Teclado del ordenador --- */
+  function alTeclear(e) {
+    const hoja = cuerpo.closest('.modal-overlay');
+    if (!hoja || hoja.parentElement.lastElementChild !== hoja) return; // hay otra ventana encima
+    if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    if (e.target !== document.body && !hoja.contains(e.target)) return;
+    const enCampo = e.target.matches('input, select');
+    if (e.key === 'Enter') {
+      if (e.target.closest('[data-nativo], select, input[type="date"], input[type="checkbox"]')) return; // ese botón hace lo suyo
+      e.preventDefault();
+      if (e.repeat) return;
+      // En el móvil, "OK" en el concepto solo esconde el teclado.
+      if (enCampo && matchMedia('(pointer: coarse)').matches) return e.target.blur();
+      return guardar(false);
+    }
+    if (enCampo) return;
+    const tecla = /^\d$/.test(e.key) ? e.key : e.key === ',' || e.key === '.' ? ',' : e.key === 'Backspace' ? 'borrar' : null;
+    if (!tecla) return;
+    e.preventDefault();
+    pulsar(tecla);
+  }
+
+  const cuerpo = h('div', { class: 'hoja' },
+    !g && h('div', { class: 'hoja-tipo', role: 'group', 'aria-label': 'Tipo' },
+      h('button', { type: 'button', 'aria-pressed': 'true' }, 'Gasto'),
+      h('button', { type: 'button', 'aria-pressed': 'false', disabled: true }, 'Ingreso')),
+    cifra,
+    concepto,
+    cuadricula,
+    selectorDia(fecha, (iso) => { fecha = iso; if (!g) ultimaFecha = iso; pintar(); }),
+    h('div', { class: 'hoja-opciones' },
+      h('label', { class: 'hoja-origen' }, origenTexto, icono('abajo'), origenSelect),
+      h('button', { class: 'hoja-dividir', type: 'button', 'data-nativo': true, onclick: dividir }, icono('personas'), dividirTexto)),
+    g?.auto && h('div', { class: 'hoja-recordar' },
+      h('label', { class: 'check' }, recordar, h('span', null, 'Recordar la categoría para')), palabra),
+    h('div', { class: 'teclado', role: 'group', 'aria-label': 'Importe' },
+      ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', 'borrar'].map((t) =>
+        h('button', { type: 'button', 'aria-label': t === ',' ? 'Coma' : t === 'borrar' ? 'Borrar cifra' : t, onclick: () => pulsar(t) },
+          t === 'borrar' ? icono('retroceso') : t))),
+    h('div', { class: 'hoja-botones' },
+      g ? h('button', { class: 'btn btn-danger', type: 'button', 'data-nativo': true, onclick: () => { cerrarHoja(); borrarGasto(g); } }, 'Borrar') : btnOtro,
+      btnGuardar));
+
+  pintarCategorias();
+  pintar();
+  document.addEventListener('keydown', alTeclear);
+  cerrarHoja = abrirModal(g ? 'Editar gasto' : 'Añadir gasto', cuerpo, {
+    cabecera: (cerrar) => h('div', { class: 'hoja-cabecera' },
+      h('button', { type: 'button', 'data-nativo': true, onclick: cerrar }, 'Cancelar'), quedan),
+    alCerrar: () => document.removeEventListener('keydown', alTeclear),
   });
 }
 
-/** Pregunta y borra. Devuelve true si se borró. */
-async function borrarGasto(g) {
-  if (!(await confirmar(`¿Borrar el gasto de ${euros(g.importe)}?`, { ok: 'Borrar', peligro: true }))) return false;
-  store.update((s) => { s.gastos = s.gastos.filter((x) => x.id !== g.id); });
-  toast('Gasto borrado');
-  return true;
+/** Repartir un gasto: entre cuántos, cuánto me devuelven y si ya está cobrado. alGuardar({ devuelven, cobrado, personas }) */
+function formDividir(importe, r, alGuardar) {
+  let porPersonas = r.personas; // si se calculó por personas, se recalcula al cambiar el importe
+  const personas = h('input', { type: 'text', inputmode: 'numeric', maxlength: 2, autocomplete: 'off', placeholder: 'Opcional', value: r.personas > 1 ? r.personas : '' });
+  const devuelven = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0,00', value: r.devuelven > 0 ? centsToInput(r.devuelven) : '' });
+  const cobrado = h('input', { type: 'checkbox', checked: r.cobrado });
+  const parte = h('p', { class: 'tu-parte', 'aria-live': 'polite' });
+  const valor = () => (devuelven.value.trim() === '' ? 0 : parseEuros(devuelven.value));
+
+  function actualizar() {
+    const d = valor();
+    cobrado.disabled = !(d > 0);
+    if (!(d > 0)) cobrado.checked = false;
+    parte.textContent = d > importe ? 'No te pueden devolver más que el importe' : `Tu parte: ${euros(importe - (d || 0))} de ${euros(importe)}`;
+  }
+  personas.addEventListener('input', () => {
+    const n = Number(personas.value.trim());
+    porPersonas = Number.isInteger(n) && n > 1 ? n : 0;
+    if (porPersonas) devuelven.value = centsToInput(importe - Math.round(importe / n));
+    actualizar();
+  });
+  devuelven.addEventListener('input', () => { porPersonas = 0; personas.value = ''; actualizar(); });
+  actualizar();
+
+  abrirModal('Dividir', (cerrar) => h('form', {
+    class: 'form',
+    novalidate: true,
+    onsubmit: (e) => {
+      e.preventDefault();
+      const d = valor();
+      if (Number.isNaN(d)) return toast('"Me devuelven" no es válido');
+      if (d > importe) return toast('No te pueden devolver más que el importe');
+      cerrar();
+      alGuardar({ devuelven: d, cobrado: d > 0 && cobrado.checked, personas: porPersonas });
+    },
+  },
+    campo('Entre cuántas personas, contándote a ti', personas, 'dividir-personas'),
+    campo('Me devuelven', inputEuro(devuelven), 'dividir-devuelven'),
+    parte,
+    h('label', { class: 'check' }, cobrado, 'Ya me lo han pagado'),
+    h('div', { class: 'form-actions' },
+      h('button', { class: 'btn', type: 'button', onclick: cerrar }, 'Cancelar'),
+      h('button', { class: 'btn btn-primary', type: 'submit' }, 'Listo'))));
+}
+
+/** Borra sin preguntar, con 5 segundos para deshacerlo. */
+function borrarGasto(g) {
+  const i = store.get().gastos.findIndex((x) => x.id === g.id);
+  if (i < 0) return toast('Este gasto ya no existe');
+  const copia = structuredClone(store.get().gastos[i]);
+  store.update((st) => { st.gastos = st.gastos.filter((x) => x.id !== g.id); });
+  toast(`Borrado: ${euros(copia.importe)}`, 5000, {
+    texto: 'Deshacer',
+    alPulsar: () => store.update((st) => { if (!st.gastos.some((x) => x.id === copia.id)) st.gastos.splice(i, 0, copia); }),
+  });
 }
 
 const INICIAL_DIA = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
@@ -319,8 +466,8 @@ function ultimos7Dias() {
 }
 
 /**
- * Píldoras con los últimos 7 días y "Otro día".
- * "Otro día" lleva encima un campo de fecha transparente: al tocarlo se abre el calendario
+ * Píldoras con los últimos 7 días y "Otro".
+ * "Otro" lleva encima un campo de fecha transparente: al tocarlo se abre el calendario
  * del propio móvil. Las píldoras se crean una vez y solo se actualizan (no se rehacen),
  * para no cerrar el calendario mientras se usa.
  */
@@ -338,7 +485,7 @@ export function selectorDia(inicial, alCambiar) {
   }, h('small', null, d.iso === hoy ? 'Hoy' : d.inicial), h('strong', null, d.dia)));
 
   const otroArriba = h('small', null, 'Otro');
-  const otroAbajo = h('strong', null, 'día');
+  const otroAbajo = h('strong', null, '…');
   const calendario = h('input', {
     type: 'date',
     class: 'dia-calendario',
@@ -367,7 +514,7 @@ export function selectorDia(inicial, alCambiar) {
     otro.classList.toggle('activa', !enLista);
     if (enLista) {
       otroArriba.textContent = 'Otro';
-      otroAbajo.textContent = 'día';
+      otroAbajo.textContent = '…';
     } else {
       const [, m, d] = elegida.split('-');
       otroArriba.textContent = 'Día';
@@ -377,94 +524,4 @@ export function selectorDia(inicial, alCambiar) {
 
   pintar();
   return h('div', { class: 'dias', role: 'radiogroup', 'aria-label': 'Fecha del gasto' }, botones, otro);
-}
-
-/** Formulario de gasto. Por defecto sale de ING. */
-export function formGasto() {
-  const s = store.get();
-  const categorias = categoriasDeTipo(s, 'gasto');
-  if (!categorias.length) return toast('Primero crea una categoría en Ajustes');
-  const diaria = cuentaDiaria(s)?.id;
-  const { redondeoING, multiplicadorING: mult } = s.ajustes;
-
-  const mes = mesSeleccionado();
-  // La fecha elegida se mantiene para el siguiente gasto.
-  let fecha = ultimaFecha ?? (mes === mesActual() ? hoyISO() : `${mes}-01`);
-  let anadidos = 0;
-  let sumaAnadidos = 0;
-
-  abrirModal('Añadir gasto', (cerrar) => {
-    const importe = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0,00' });
-    const seleccion = categorias.some((c) => c.id === ultimaCategoria) ? ultimaCategoria : categorias[0].id;
-    const categoria = h('select', null,
-      categorias.map((c) => h('option', { value: c.id, selected: c.id === seleccion }, c.nombre)));
-    const cuenta = h('select', null,
-      s.cuentas.map((c) => h('option', { value: c.id, selected: c.id === diaria }, c.nombre)));
-    const nota = h('input', { type: 'text', maxlength: 80, autocomplete: 'off', placeholder: 'Opcional' });
-    const compartido = camposCompartido(importe);
-    const resumen = h('p', { class: 'anadidos', 'aria-live': 'polite', hidden: true });
-    const btnCerrar = h('button', { class: 'btn', type: 'button', onclick: cerrar }, 'Cancelar');
-
-    const dias = selectorDia(fecha, (iso) => { fecha = iso; ultimaFecha = iso; });
-
-    const form = h('form', {
-      class: 'form',
-      novalidate: true,
-      onsubmit: (e) => {
-        e.preventDefault();
-        const otro = e.submitter?.value === 'otro';
-        const imp = parseEuros(importe.value);
-        if (!fecha) return toast('Elige un día');
-        if (!(imp > 0)) return toast('Importe no válido');
-        const { devuelven, cobrado } = compartido.leer() ?? {};
-        if (devuelven == null) return;
-        // El redondeo no se muestra, pero se sigue guardando si estaba activado.
-        const ing = redondeoING && cuenta.value === diaria;
-        const gasto = {
-          id: uid('g'),
-          fecha,
-          importe: imp,
-          categoriaId: categoria.value,
-          cuentaId: cuenta.value,
-          nota: nota.value.trim(),
-          ing,
-          redondeo: ing ? calcularRedondeo(imp, mult) : 0,
-          ...(devuelven ? { devuelven, cobrado } : {}),
-        };
-        ultimaCategoria = gasto.categoriaId;
-        ultimaFecha = fecha;
-        store.update((st) => { st.gastos.push(gasto); });
-        if (mesDe(gasto.fecha) !== mesSeleccionado()) irAMes(mesDe(gasto.fecha));
-
-        if (!otro) {
-          cerrar();
-          toast('Gasto añadido');
-          return;
-        }
-        // Queda abierto con la misma fecha y categoría para el siguiente.
-        anadidos++;
-        sumaAnadidos += imp;
-        resumen.hidden = false;
-        btnCerrar.textContent = 'Terminar';
-        resumen.textContent = `${anadidos} ${anadidos === 1 ? 'gasto añadido' : 'gastos añadidos'} · ${euros(sumaAnadidos)}`;
-        importe.value = '';
-        nota.value = '';
-        compartido.vaciar();
-        importe.focus();
-        toast(`Añadido: ${euros(imp)} · ${etiquetaDia(fecha)}`);
-      },
-    },
-      resumen,
-      h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Día'), dias),
-      campo('Importe', inputEuro(importe, true), 'gasto-importe'),
-      compartido.nodos,
-      campo('Categoría', categoria, 'gasto-categoria'),
-      campo('Pagado desde', cuenta, 'gasto-cuenta'),
-      campo('Nota', nota, 'gasto-nota'),
-      h('div', { class: 'form-actions' },
-        btnCerrar,
-        h('button', { class: 'btn btn-primary', type: 'submit', value: 'guardar' }, 'Guardar')),
-      h('button', { class: 'btn btn-block btn-otro', type: 'submit', value: 'otro' }, icono('mas'), 'Guardar y añadir otro'));
-    return form;
-  });
 }

@@ -1,7 +1,8 @@
 # Estado del proyecto (22-12-2026)
 
 ## Rediseño "Grafito" (rama grafito, sin publicar)
-- Fase 1 de 6 hecha: aspecto nuevo en toda la app (letra Geist, grises y un solo azul, oscuro por defecto, iconos de línea) e Inicio nuevo: mes en una hoja, marca del día de hoy, "al día", categorías por cercanía al límite y últimos gastos. Tocar una categoría filtra Gastos.
+- Fase 1 hecha: aspecto nuevo en toda la app (letra Geist, grises y un solo azul, oscuro por defecto, iconos de línea) e Inicio nuevo: mes en una hoja, marca del día de hoy, "al día", categorías por cercanía al límite y últimos gastos. Tocar una categoría filtra Gastos.
+- Fase 2 hecha: añadir y editar un gasto en una hoja con teclado propio, categorías por uso, "ING con tarjeta" (con redondeo, si está activado) o "por Bizum", y borrar con "Deshacer". "Dividir" abre una ventana provisional hasta la fase 3 e "Ingreso" está apagado hasta la 4b.
 - Inicio ya no enseña el desglose de la nómina ni los quesitos. El color de cada categoría se guarda, pero no se ve.
 - La versión anterior está en la etiqueta "antes-de-grafito".
 

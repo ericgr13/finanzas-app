@@ -615,6 +615,73 @@ button.objetivo:active { opacity: 0.75; }
 @keyframes fade { from { opacity: 0; } }
 @keyframes subir { from { transform: translateY(100%); } }
 
+/* ---------- Hoja de añadir y editar gasto ---------- */
+.modal:focus { outline: none; }
+.modal-overlay.con-cabecera { background: #0a0b0c; flex-direction: column; align-items: center; justify-content: flex-end; }
+:root[data-esquema="claro"] .con-cabecera { background: #3a3f44; }
+.con-cabecera .modal { max-height: calc(100dvh - env(safe-area-inset-top) - 44px); padding-top: 6px; padding-bottom: 0; }
+.con-cabecera .modal::before { margin-bottom: 4px; }
+
+.hoja-cabecera { display: flex; align-items: center; justify-content: space-between; width: 100%; max-width: var(--columna); height: 44px; padding: 0 24px; font-size: 15px; color: #c5ccd2; }
+.hoja-cabecera button { height: 44px; margin-left: -12px; padding: 0 12px; border: 0; background: none; }
+
+/* --s: altura que sobra (de 0 a 128 px) sobre el tamaño mínimo. Se reparte entre teclas, categorías y huecos,
+   para que Guardar se vea siempre sin desplazarse. */
+.hoja {
+  --pie: max(12px, env(safe-area-inset-bottom));
+  --s: clamp(0px, 100dvh - env(safe-area-inset-top) - var(--pie) - 44px - 591px, 128px);
+  display: flex;
+  flex-direction: column;
+}
+.hoja button { transition: none; }
+.hoja-tipo { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 16px; background: var(--surface-2); }
+.hoja-tipo button { position: relative; height: calc(36px + var(--s) * 0.03); padding: 0; border: 0; border-radius: 12px; background: none; color: var(--barra-categoria); font-weight: 500; }
+.hoja-tipo button::after { content: ""; position: absolute; inset: -4px 0; }
+.hoja-tipo button[aria-pressed="true"] { background: var(--text); color: var(--bg); font-weight: 600; }
+.hoja-tipo button:disabled { opacity: 0.5; cursor: default; }
+
+.hoja-cifra { margin-top: calc(var(--s) * 0.07); text-align: center; font-size: calc(44px + var(--s) * 0.156); line-height: calc(48px + var(--s) * 0.156); font-weight: 500; letter-spacing: -0.04em; white-space: nowrap; }
+.hoja-cifra small { font-size: 0.5em; color: var(--muted); }
+.hoja-cifra.vacia { color: var(--muted); }
+.hoja-cifra.larga { font-size: 44px; }
+.hoja-concepto { flex: none; width: 100%; height: 44px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; text-align: center; font-size: 16px; }
+.hoja-concepto:focus { outline: none; }
+.hoja-concepto::placeholder { color: var(--muted); }
+
+.hoja-categorias { --alto: calc(48px + var(--s) * 0.14); flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: var(--alto); gap: 6px; max-height: calc(var(--alto) * 2 + 6px); margin-top: calc(4px + var(--s) * 0.03); overflow-y: auto; border-radius: 16px; }
+.hoja-categoria { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(1px + var(--s) * 0.03); min-width: 0; padding: 0 4px; border: 0; border-radius: 16px; background: var(--surface-2); color: var(--barra-categoria); font-size: 13px; line-height: 18px; font-weight: 500; }
+.hoja-categoria span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hoja-categoria .ico-cat { color: inherit; }
+.hoja-categoria[aria-pressed="true"] { background: var(--primary); color: var(--primary-contrast); }
+.hoja-categoria:focus-visible { outline-offset: -3px; }
+
+.hoja .dias { margin-top: calc(6px + var(--s) * 0.03); }
+.hoja .dia-pildora { min-height: calc(44px + var(--s) * 0.03); }
+
+.hoja-opciones { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: calc(var(--s) * 0.02); padding: 0 6px; font-size: 15px; font-weight: 500; }
+.hoja-origen { position: relative; display: flex; align-items: center; gap: 6px; min-width: 0; height: 44px; color: var(--barra-categoria); }
+.hoja-origen span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hoja-origen .ico { width: 16px; height: 16px; color: var(--muted); }
+.hoja-origen select { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; font-size: 16px; cursor: pointer; }
+.hoja-origen select option { background: var(--modal-bg); color: var(--text); }
+.hoja-origen:focus-within { border-radius: 8px; outline: 2px solid var(--primary); outline-offset: 2px; }
+.hoja-dividir { display: flex; align-items: center; gap: 7px; height: 44px; padding: 0; border: 0; background: none; color: var(--primary); font-weight: 500; white-space: nowrap; }
+.hoja-dividir .ico { width: 20px; height: 20px; }
+
+.hoja-recordar { display: flex; align-items: center; gap: 8px; padding: 0 6px; font-size: 15px; }
+.hoja-recordar .check { flex: none; font-size: 15px; font-weight: 400; }
+.hoja-recordar > input { flex: 1; min-width: 0; width: 0; height: 44px; padding: 0 12px; border: 0; border-radius: var(--radius-sm); background: var(--surface-2); font-size: 16px; }
+.hoja-recordar > input:disabled { opacity: 0.5; }
+
+.teclado { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: calc(var(--s) * 0.015); }
+.teclado button { display: grid; place-items: center; height: calc(44px + var(--s) * 0.047); padding: 0; border: 0; border-radius: 14px; background: none; font-size: 26px; font-weight: 500; }
+.teclado button:active { background: var(--tecla); }
+.teclado .ico { width: 28px; height: 28px; }
+
+.hoja-botones { position: sticky; bottom: 0; display: flex; gap: 10px; padding: calc(8px + var(--s) * 0.05) 0 var(--pie); background: var(--modal-bg); }
+.hoja-botones .btn { flex: 1; min-height: calc(48px + var(--s) * 0.0625); padding: 0 8px; background: var(--tecla); font-size: 17px; }
+.hoja-botones .btn-primary { background: var(--primary); font-weight: 600; }
+
 /* ---------- Toast ---------- */
 #toast-root {
   position: fixed;
@@ -638,13 +705,16 @@ button.objetivo:active { opacity: 0.75; }
   animation: fade 0.2s ease-out;
   white-space: nowrap;
 }
+.toast button { min-height: 44px; margin: -11px -18px -11px 4px; padding: 0 18px; border: 0; background: none; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; pointer-events: auto; }
+/* Con la hoja abierta, arriba: abajo taparía el teclado */
+body:has(.con-cabecera) #toast-root { bottom: auto; top: calc(env(safe-area-inset-top) + 2px); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
 /* ---------- Añadir gasto: días en píldoras ---------- */
-.dias { display: grid; grid-template-columns: repeat(7, 1fr) 1.35fr; gap: 5px; }
+.dias { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
 
 .dia-pildora {
   border: 0;
@@ -653,8 +723,8 @@ button.objetivo:active { opacity: 0.75; }
   align-items: center;
   justify-content: center;
   gap: 1px;
-  min-height: 54px;
-  padding: 4px 2px;
+  min-height: 48px;
+  padding: 0;
   
   border-radius: 14px;
   background: var(--surface-2);
@@ -662,13 +732,13 @@ button.objetivo:active { opacity: 0.75; }
   line-height: 1.1;
 }
 
-.dia-pildora small { font-size: 0.68rem; font-weight: 500; color: var(--muted); }
-.dia-pildora strong { font-size: 1.05rem; font-weight: 600; }
+.dia-pildora small { font-size: 12px; line-height: 15px; color: var(--muted); }
+.dia-pildora strong { font-size: 16px; line-height: 18px; font-weight: 500; }
 .dia-otro { position: relative; cursor: pointer; }
-.dia-otro strong { font-size: 0.85rem; white-space: nowrap; }
+.dia-otro strong { white-space: nowrap; }
 
-.dia-pildora.activa { background: var(--primary); color: var(--primary-contrast); }
-.dia-pildora.activa small { color: inherit; opacity: 0.85; }
+.dia-pildora.activa { background: var(--text); color: var(--bg); }
+.dia-pildora.activa small { color: inherit; }
 
 /* Campo de fecha transparente encima de "Otro día": al tocarlo abre el calendario del móvil */
 .dia-calendario {

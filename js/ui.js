@@ -20,8 +20,11 @@ export function h(tag, props, ...hijos) {
   return el;
 }
 
-/** Abre un modal. `contenido` puede ser un nodo o una función (cerrar) => nodo. Devuelve cerrar(). */
-export function abrirModal(titulo, contenido, { alCerrar } = {}) {
+/**
+ * Abre un modal. `contenido` puede ser un nodo o una función (cerrar) => nodo. Devuelve cerrar().
+ * `cabecera`: (cerrar) => nodo que va encima de la hoja, en lugar del título y la ✕.
+ */
+export function abrirModal(titulo, contenido, { alCerrar, cabecera } = {}) {
   const root = document.getElementById('modal-root');
   let cerrado = false;
   // Escape cierra la ventana, salvo si se está usando un calendario (entonces solo cierra el calendario).
@@ -33,13 +36,15 @@ export function abrirModal(titulo, contenido, { alCerrar } = {}) {
     document.removeEventListener('keydown', onKey);
     alCerrar?.();
   }
-  const overlay = h('div', { class: 'modal-overlay', onclick: (e) => { if (e.target === overlay) cerrar(); } },
-    h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': titulo },
-      h('div', { class: 'modal-head' },
+  const overlay = h('div', { class: `modal-overlay${cabecera ? ' con-cabecera' : ''}`, onclick: (e) => { if (e.target === overlay) cerrar(); } },
+    cabecera?.(() => cerrar()),
+    h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': titulo, tabindex: '-1' },
+      !cabecera && h('div', { class: 'modal-head' },
         h('h2', null, titulo),
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar', onclick: () => cerrar() }, icono('cerrar'))),
       typeof contenido === 'function' ? contenido(cerrar) : contenido));
   root.append(overlay);
+  overlay.querySelector('.modal').focus({ preventScroll: true });
   document.addEventListener('keydown', onKey);
   return cerrar;
 }
@@ -57,8 +62,10 @@ export function confirmar(mensaje, { ok = 'Aceptar', peligro = false } = {}) {
   });
 }
 
-export function toast(mensaje, ms = 2200) {
-  const t = h('div', { class: 'toast', role: 'status' }, mensaje);
+/** Aviso breve. `accion`: { texto, alPulsar } añade un botón (por ejemplo, "Deshacer"). */
+export function toast(mensaje, ms = 2200, accion = null) {
+  const t = h('div', { class: 'toast', role: 'status' }, mensaje,
+    accion && h('button', { type: 'button', onclick: () => { t.remove(); accion.alPulsar(); } }, accion.texto));
   document.getElementById('toast-root').append(t);
   setTimeout(() => t.remove(), ms);
 }

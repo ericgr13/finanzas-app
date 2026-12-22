@@ -289,18 +289,24 @@ export function gastosQueRestan(s, ym) {
 }
 
 /**
- * Cifra "Para gastar este mes": { importe, heredadoDe }.
- * Si el mes no tiene la suya, usa la del último mes anterior (heredadoDe = ese mes). Sin ninguna: importe null.
+ * Cifra "Para gastar este mes": { importe, partes, heredadoDe }.
+ * importe = nómina − ahorro − Imagin + ajuste. partes = null si solo hay una cifra suelta (versión anterior).
+ * Si el mes no tiene datos, usa los del último mes anterior, sin su ajuste (heredadoDe = ese mes). Sin ninguno: importe null.
  */
 export function paraGastar(s, ym) {
-  if (s.paraGastar[ym] != null) return { importe: s.paraGastar[ym], heredadoDe: null };
-  const previo = Object.keys(s.paraGastar).filter((k) => k < ym).sort().pop();
-  return previo ? { importe: s.paraGastar[previo], heredadoDe: previo } : { importe: null, heredadoDe: null };
+  const propio = s.paraGastar[ym] != null;
+  const mes = propio ? ym : Object.keys(s.paraGastar).filter((k) => k < ym).sort().pop();
+  if (!mes) return { importe: null, partes: null, heredadoDe: null };
+  const v = s.paraGastar[mes];
+  const heredadoDe = propio ? null : mes;
+  if (typeof v === 'number') return { importe: v, partes: null, heredadoDe };
+  const partes = { ...v, ajuste: propio ? v.ajuste : 0 };
+  return { importe: partes.nomina - partes.ahorro - partes.imagin + partes.ajuste, partes, heredadoDe };
 }
 
 /** Te quedan = para gastar este mes − gastos del mes pagados desde ING. */
 export function teQuedan(s, ym) {
-  const { importe, heredadoDe } = paraGastar(s, ym);
+  const { importe, partes, heredadoDe } = paraGastar(s, ym);
   const gastado = sumar(gastosQueRestan(s, ym), (g) => g.importe);
-  return { importe, heredadoDe, gastado, queda: (importe ?? 0) - gastado };
+  return { importe, partes, heredadoDe, gastado, queda: (importe ?? 0) - gastado };
 }

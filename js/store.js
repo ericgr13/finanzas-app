@@ -22,7 +22,8 @@ const cuentaING = () => ({ id: CUENTA_ING, nombre: 'ING', emoji: '🏦', tipo: '
  *   meses:      { 'AAAA-MM': { nomina, importes: { categoriaId: céntimos }, fijos: [{ id, nombre, importe, categoriaId, dia, cuentaId, desde, hasta }] } },
  *               (fijos: dia = día del cargo 1-31 o null; cuentaId = cuenta de la que se paga, o null = la cuenta de recibos;
  *                desde / hasta = primer y último mes 'AAAA-MM' en que cuenta, o null = sin límite)
- *   paraGastar: { 'AAAA-MM': céntimos }   (cifra "Para gastar" que se pone cada mes)
+ *   paraGastar: { 'AAAA-MM': { nomina, ahorro, imagin, ajuste } }   (para gastar = nomina − ahorro − imagin + ajuste; el ajuste
+ *               puede ser negativo y no se copia al mes siguiente. Un número suelto es la cifra única de la versión anterior)
  *   cuentas:    [{ id, nombre, emoji, tipo: 'diario' | 'recibos' | 'ahorro' | 'objetivo', inicial (puede ser negativo) }],
  *   gastos:     [{ id, fecha: 'AAAA-MM-DD', importe, categoriaId, cuentaId, nota, ing, redondeo, auto?, tarjeta?, revisar? }],
  *               (auto: apuntado por el atajo de Apple Pay, id 'ap_<n.º en la bandeja>'; revisar: comercio sin categoría reconocida)
@@ -131,8 +132,10 @@ function normalizar(d) {
       })),
     meses: normalizarMeses(d.meses, ids),
     paraGastar: Object.fromEntries(Object.entries(d.paraGastar && typeof d.paraGastar === 'object' ? d.paraGastar : {})
-      .filter(([ym, v]) => MES.test(ym) && v != null && Number.isFinite(+v))
-      .map(([ym, v]) => [ym, centimos(v)])),
+      .filter(([ym, v]) => MES.test(ym) && v != null && (typeof v === 'object' || Number.isFinite(+v)))
+      .map(([ym, v]) => [ym, typeof v === 'object'
+        ? { nomina: centimos(v.nomina), ahorro: centimos(v.ahorro), imagin: centimos(v.imagin), ajuste: entero(v.ajuste) }
+        : centimos(v)])),
     cuentas,
     gastos: d.gastos
       .filter((g) => g && g.id != null && /^\d{4}-\d{2}-\d{2}$/.test(g.fecha))

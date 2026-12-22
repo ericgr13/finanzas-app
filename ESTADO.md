@@ -1,8 +1,8 @@
 # Estado del proyecto (22-12-2026)
 
 ## Versión simple (la actual)
-- Cada mes se pone una cifra, "Para gastar este mes", tocando la tarjeta de Inicio. Los meses siguientes la copian hasta que se ponga otra.
-- "Te quedan" = esa cifra − gastos del mes pagados desde ING. Los de otras cuentas (Imagin) no restan y salen en la lista con "no resta".
+- Al tocar la tarjeta de Inicio se ponen "Nómina", "Pasado a ahorro" y "Pasado a Imagin". "Para gastar" = nómina − ahorro − Imagin. Los meses siguientes copian los tres hasta que se cambien. Solo en diciembre de 2026 hay además un "Ajuste" opcional (suma o resta), que no se copia.
+- "Te quedan" = para gastar − gastos del mes pagados desde ING. Los de otras cuentas (Imagin) no restan y salen en la lista con "no resta".
 - Pantallas: Inicio (tarjeta y quesitos por categoría, solo con gastos de ING), Gastos (lista) y Ajustes (categorías con presupuesto, archivo, exportar e importar, Apple Pay, sesión y apariencia). El + abre directamente un gasto.
 - Oculto, con los datos guardados: cuentas, ingresos, transferencias, saldos, nómina, fijos, objetivos, ahorro, redondeo y resumen del año. Los fijos marcados como pagados no restan.
 - El mensaje del atajo de Apple Pay ("Te quedan X € de…") también cuenta solo los gastos de ING.

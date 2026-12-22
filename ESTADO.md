@@ -1,6 +1,7 @@
 # Estado del proyecto (22-12-2026)
 
-## Rediseño "Grafito" (rama grafito, sin publicar)
+## Rediseño "Grafito" (fases 1 a 5 publicadas el 22-12-2026)
+- PENDIENTE la fase 6 (en referencias/diseno/PROMPT.md): Ajustes a pantalla completa con elección de icono por categoría, pantallas vacías, repaso en claro y oscuro en los tres tamaños, quitar el CSS que sobra y acortar este archivo.
 - Fase 1 hecha: aspecto nuevo en toda la app (letra Geist, grises y un solo azul, oscuro por defecto, iconos de línea) e Inicio nuevo: mes en una hoja, marca del día de hoy, "al día", categorías por cercanía al límite y últimos gastos. Tocar una categoría filtra Gastos.
 - Fase 2 hecha: añadir y editar un gasto en una hoja con teclado propio, categorías por uso, "ING con tarjeta" (con redondeo, si está activado) o "por Bizum", y borrar con "Deshacer".
 - Fase 3 hecha: tarjeta "Te deben", total de cada día (solo mi parte), lupa (busca en todos los meses) y "Dividir" entre 2 y 10 o a mano, con lo cobrado a trozos (`cobradoImporte`, solo si falta algo por cobrar).

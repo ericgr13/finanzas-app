@@ -59,10 +59,20 @@ export const totalPorTipo = (s, reparto, tipo) => sumar(categoriasDeTipo(s, tipo
 
 export const totalFijos = (reparto) => sumar(reparto.fijos || [], (f) => f.importe);
 
-/** Map categoriaId → céntimos gastados (variables + fijos, sin contar redondeo). */
+/** Mi parte de un gasto: el importe menos lo que me devuelven. */
+export const miParte = (g) => g.importe - (g.devuelven || 0);
+
+/** Lo que un gasto ha sacado de la cuenta hoy: el importe entero hasta que me pagan; después, solo mi parte. */
+export const salidoDeCuenta = (g) => (g.cobrado ? miParte(g) : g.importe);
+
+/** Gastos compartidos que aún me tienen que pagar, de cualquier mes (más recientes primero). */
+export const pendientesDeCobro = (s) =>
+  s.gastos.filter((g) => g.devuelven > 0 && !g.cobrado).sort((a, b) => b.fecha.localeCompare(a.fecha));
+
+/** Map categoriaId → céntimos gastados (variables, solo mi parte, + fijos, sin contar redondeo). */
 export function gastadoPorCategoria(gastos, fijos = []) {
   const m = new Map();
-  for (const g of [...gastos, ...fijos]) m.set(g.categoriaId, (m.get(g.categoriaId) || 0) + g.importe);
+  for (const g of [...gastos, ...fijos]) m.set(g.categoriaId, (m.get(g.categoriaId) || 0) + miParte(g));
   return m;
 }
 
@@ -304,9 +314,9 @@ export function paraGastar(s, ym) {
   return { importe: partes.nomina - partes.ahorro - partes.imagin + partes.ajuste, partes, heredadoDe };
 }
 
-/** Te quedan = para gastar este mes − gastos del mes pagados desde ING. */
+/** Te quedan = para gastar este mes − gastos del mes pagados desde ING (los compartidos, enteros hasta que me pagan). */
 export function teQuedan(s, ym) {
   const { importe, partes, heredadoDe } = paraGastar(s, ym);
-  const gastado = sumar(gastosQueRestan(s, ym), (g) => g.importe);
+  const gastado = sumar(gastosQueRestan(s, ym), salidoDeCuenta);
   return { importe, partes, heredadoDe, gastado, queda: (importe ?? 0) - gastado };
 }

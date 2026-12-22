@@ -1,10 +1,10 @@
 import { store, uid } from '../store.js';
-import { euros, parseEuros, centsToInput, hoyISO, isoDe, mesActual, etiquetaDia } from '../format.js';
+import { euros, eurosCorto, parseEuros, centsToInput, hoyISO, isoDe, mesActual, etiquetaDia } from '../format.js';
 import { h, anadir, abrirModal, confirmar, toast, campo, inputEuro, dinero, chip } from '../ui.js';
 import { icono } from '../iconos.js';
 import { mesSeleccionado, selectorMes, irAMes } from '../mes.js';
 import { ponerRegla } from '../atajo.js';
-import { calcularRedondeo, categoriasDeTipo, gastosDelMes, mesDe, cuentaDiaria } from '../calculos.js';
+import { calcularRedondeo, categoriasDeTipo, gastosDelMes, mesDe, cuentaDiaria, miParte, pendientesDeCobro, sumar } from '../calculos.js';
 
 let ultimaCategoria = null;
 let ultimaFecha = null; // se mantiene entre gastos (para apuntar la semana de golpe)
@@ -23,10 +23,115 @@ export default {
 
     anadir(el,
       selectorMes(),
+      meDeben(s, porId),
       porRevisar(s, porId, cuentas),
       listaGastos(delMes, porId, cuentas));
   },
 };
+
+/** Tarjeta "Me deben" con los gastos pendientes de cobrar, de cualquier mes. */
+function meDeben(s, porId) {
+  const lista = pendientesDeCobro(s);
+  if (!lista.length) return null;
+  return h('section', { class: 'card me-deben' },
+    h('h2', { class: 'me-deben-titulo' }, 'Me deben: ', dinero(sumar(lista, (g) => g.devuelven))),
+    h('ul', { class: 'list' }, lista.map((g) => {
+      const nombre = g.nota || porId.get(g.categoriaId)?.nombre || 'Gasto';
+      return h('li', { class: 'row' },
+        h('button', { class: 'row-main', type: 'button', 'aria-label': `${nombre}: me deben ${euros(g.devuelven)}. Marcar como pagado`, onclick: () => cobrar(g, nombre) },
+          h('span', { class: 'row-info' },
+            h('span', { class: 'row-title' }, nombre),
+            h('span', { class: 'row-sub' }, etiquetaDia(g.fecha))),
+          h('span', { class: 'row-end' }, dinero(g.devuelven))));
+    })));
+}
+
+function cobrar(g, nombre) {
+  abrirModal('Me deben', (cerrar) => h('div', null,
+    h('p', { class: 'modal-text' }, `${nombre} · ${etiquetaDia(g.fecha)}. Te tienen que devolver ${euros(g.devuelven)} de ${euros(g.importe)}.`),
+    h('p', { class: 'nota-form' }, 'Si te han pagado otra cantidad, cámbiala en Editar gasto.'),
+    h('div', { class: 'form-actions' },
+      h('button', { class: 'btn', type: 'button', onclick: () => { cerrar(); formEditar(g); } }, 'Editar gasto'),
+      h('button', {
+        class: 'btn btn-primary',
+        type: 'button',
+        onclick: () => {
+          store.update((st) => {
+            const x = st.gastos.find((y) => y.id === g.id);
+            if (x?.devuelven > 0) x.cobrado = true;
+          });
+          cerrar();
+          toast('Marcado como pagado');
+        },
+      }, 'Ya me lo han pagado'))));
+}
+
+/**
+ * Parte del formulario para gastos compartidos: "Me devuelven", botón ÷, "Tu parte" y "Ya me lo han pagado".
+ * leer() → { devuelven, cobrado } o null si no es válido (y avisa).
+ */
+function camposCompartido(importe, g = {}) {
+  let personas = 0; // si se calculó con ÷, se recalcula al cambiar el importe
+  const devuelven = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: 'Opcional', value: g.devuelven ? centsToInput(g.devuelven) : '' });
+  const cobrado = h('input', { type: 'checkbox', checked: !!g.cobrado });
+  const parte = h('p', { class: 'tu-parte', 'aria-live': 'polite' });
+  const valor = () => (devuelven.value.trim() === '' ? 0 : parseEuros(devuelven.value));
+
+  function actualizar() {
+    const imp = parseEuros(importe.value);
+    if (personas && imp > 0) devuelven.value = centsToInput(imp - Math.round(imp / personas));
+    const d = valor();
+    cobrado.disabled = !(d > 0);
+    if (!(d > 0)) cobrado.checked = false;
+    parte.hidden = !(d > 0 && imp > 0);
+    parte.textContent = d > imp ? 'No te pueden devolver más que el importe' : `Tu parte: ${euros(imp - d)}`;
+  }
+  importe.addEventListener('input', actualizar);
+  devuelven.addEventListener('input', () => { personas = 0; actualizar(); });
+
+  function dividir() {
+    if (!(parseEuros(importe.value) > 0)) return toast('Pon antes el importe');
+    const cuantas = h('input', { type: 'text', inputmode: 'numeric', maxlength: 2, autocomplete: 'off', placeholder: '2' });
+    abrirModal('Dividir el gasto', (cerrar) => h('form', {
+      class: 'form',
+      novalidate: true,
+      onsubmit: (e) => {
+        e.preventDefault();
+        const n = Number(cuantas.value.trim());
+        if (!Number.isInteger(n) || n < 2) return toast('Pon 2 personas o más');
+        personas = n;
+        actualizar();
+        cerrar();
+      },
+    },
+      campo('¿Entre cuántas personas, contándote a ti?', cuantas, 'dividir-personas'),
+      h('div', { class: 'form-actions' },
+        h('button', { class: 'btn', type: 'button', onclick: cerrar }, 'Cancelar'),
+        h('button', { class: 'btn btn-primary', type: 'submit' }, 'Calcular'))));
+    cuantas.focus();
+  }
+
+  actualizar();
+  return {
+    nodos: [
+      campo('Me devuelven', h('div', { class: 'con-boton' }, inputEuro(devuelven),
+        h('button', { class: 'btn', type: 'button', 'aria-label': 'Dividir entre varias personas', onclick: dividir }, '÷')), 'gasto-devuelven'),
+      parte,
+      h('label', { class: 'check' }, cobrado, 'Ya me lo han pagado'),
+    ],
+    leer() {
+      const d = valor();
+      if (Number.isNaN(d)) { toast('"Me devuelven" no es válido'); return null; }
+      if (d > parseEuros(importe.value)) { toast('No te pueden devolver más que el importe'); return null; }
+      return { devuelven: d, cobrado: d > 0 && cobrado.checked };
+    },
+    vaciar() {
+      personas = 0;
+      devuelven.value = '';
+      actualizar();
+    },
+  };
+}
 
 /** Gastos del mes agrupados por día (más recientes primero). */
 function listaGastos(gastos, porId, cuentas) {
@@ -68,6 +173,7 @@ function filaGasto(g, cat, cuenta, conFecha = false) {
         chip(cat),
         g.auto && h('span', { class: 'marca-auto', title: 'Apuntado solo con Apple Pay' }, '📲 Apple Pay'),
         g.revisar && h('span', { class: 'marca-revisar' }, 'Por revisar')),
+      g.devuelven > 0 && h('span', { class: 'row-sub' }, `${eurosCorto(g.importe)} € · tu parte ${eurosCorto(miParte(g))} €`),
       sub && h('span', { class: 'row-sub' }, sub)),
     h('span', { class: 'row-end' },
       dinero(g.importe)),
@@ -96,6 +202,7 @@ function formEditar(g) {
     const cuenta = h('select', null,
       s.cuentas.map((c) => h('option', { value: c.id, selected: c.id === g.cuentaId }, `${c.emoji} ${c.nombre}`)));
     const nota = h('input', { type: 'text', maxlength: 80, autocomplete: 'off', placeholder: 'Opcional', value: g.nota });
+    const compartido = camposCompartido(importe, g);
     const palabra = h('input', { type: 'text', maxlength: 40, autocomplete: 'off', value: (g.nota || '').toLowerCase() });
     const recordar = h('input', { type: 'checkbox', checked: !!g.revisar });
     palabra.disabled = !recordar.checked;
@@ -110,6 +217,8 @@ function formEditar(g) {
         const p = palabra.value.trim();
         const conRegla = g.auto && recordar.checked;
         if (!(imp > 0)) return toast('Importe no válido');
+        const { devuelven, cobrado } = compartido.leer() ?? {};
+        if (devuelven == null) return;
         if (conRegla && !categoria.value) return toast('Elige una categoría');
         if (conRegla && !p) return toast('Escribe la palabra del comercio');
         let existe = false;
@@ -125,6 +234,8 @@ function formEditar(g) {
             x.redondeo = x.ing ? calcularRedondeo(imp, st.ajustes.multiplicadorING) : 0;
           }
           Object.assign(x, { importe: imp, fecha, categoriaId: categoria.value || null, cuentaId: cuenta.value, nota: nota.value.trim() });
+          if (devuelven) Object.assign(x, { devuelven, cobrado });
+          else { delete x.devuelven; delete x.cobrado; }
           if (x.categoriaId) delete x.revisar;
           if (conRegla) otros = ponerRegla(st, p, categoria.value);
         });
@@ -137,6 +248,7 @@ function formEditar(g) {
     },
       h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Día'), selectorDia(fecha, (iso) => { fecha = iso; })),
       campo('Importe', inputEuro(importe, true), 'editar-importe'),
+      compartido.nodos,
       campo('Categoría', categoria, 'editar-categoria'),
       campo('Pagado desde', cuenta, 'editar-cuenta'),
       campo('Nota', nota, 'editar-nota'),
@@ -252,6 +364,7 @@ export function formGasto() {
     const cuenta = h('select', null,
       s.cuentas.map((c) => h('option', { value: c.id, selected: c.id === diaria }, c.emoji + ' ' + c.nombre)));
     const nota = h('input', { type: 'text', maxlength: 80, autocomplete: 'off', placeholder: 'Opcional' });
+    const compartido = camposCompartido(importe);
     const resumen = h('p', { class: 'anadidos', 'aria-live': 'polite', hidden: true });
     const btnCerrar = h('button', { class: 'btn', type: 'button', onclick: cerrar }, 'Cancelar');
 
@@ -266,6 +379,8 @@ export function formGasto() {
         const imp = parseEuros(importe.value);
         if (!fecha) return toast('Elige un día');
         if (!(imp > 0)) return toast('Importe no válido');
+        const { devuelven, cobrado } = compartido.leer() ?? {};
+        if (devuelven == null) return;
         // El redondeo no se muestra, pero se sigue guardando si estaba activado.
         const ing = redondeoING && cuenta.value === diaria;
         const gasto = {
@@ -277,6 +392,7 @@ export function formGasto() {
           nota: nota.value.trim(),
           ing,
           redondeo: ing ? calcularRedondeo(imp, mult) : 0,
+          ...(devuelven ? { devuelven, cobrado } : {}),
         };
         ultimaCategoria = gasto.categoriaId;
         ultimaFecha = fecha;
@@ -296,6 +412,7 @@ export function formGasto() {
         resumen.textContent = `✓ ${anadidos} ${anadidos === 1 ? 'gasto añadido' : 'gastos añadidos'} · ${euros(sumaAnadidos)}`;
         importe.value = '';
         nota.value = '';
+        compartido.vaciar();
         importe.focus();
         toast(`Añadido: ${euros(imp)} · ${etiquetaDia(fecha)}`);
       },
@@ -303,6 +420,7 @@ export function formGasto() {
       resumen,
       h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Día'), dias),
       campo('Importe', inputEuro(importe, true), 'gasto-importe'),
+      compartido.nodos,
       campo('Categoría', categoria, 'gasto-categoria'),
       campo('Pagado desde', cuenta, 'gasto-cuenta'),
       campo('Nota', nota, 'gasto-nota'),

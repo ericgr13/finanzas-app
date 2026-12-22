@@ -4,6 +4,7 @@
 - Al tocar la tarjeta de Inicio se ponen "Nómina", "Pasado a ahorro" y "Pasado a Imagin". "Para gastar" = nómina − ahorro − Imagin. Los meses siguientes copian los tres hasta que se cambien. Solo en diciembre de 2026 hay además un "Ajuste" opcional (suma o resta), que no se copia.
 - "Te quedan" = para gastar − gastos del mes pagados desde ING. Los de otras cuentas (Imagin) no restan y salen en la lista con "no resta".
 - Pantallas: Inicio (tarjeta y quesitos por categoría, solo con gastos de ING), Gastos (lista) y Ajustes (categorías con presupuesto, archivo, exportar e importar, Apple Pay, sesión y apariencia). El + abre directamente un gasto.
+- Gastos compartidos: "Me devuelven" (a mano o con ÷ entre varias personas) y "Ya me lo han pagado". Los quesitos y el mensaje del atajo cuentan solo mi parte. "Te quedan" resta el importe entero hasta marcarlo como pagado; entonces, solo mi parte, en el mes del gasto. En Gastos, la tarjeta "Me deben" junta los pendientes de todos los meses.
 - Al tocar un gasto se edita (importe, día, categoría, cuenta y nota) o se borra. En los de Apple Pay se puede además recordar la categoría para ese comercio.
 - Oculto, con los datos guardados: cuentas, ingresos, transferencias, saldos, nómina, fijos, objetivos, ahorro, redondeo y resumen del año. Los fijos marcados como pagados no restan.
 - El mensaje del atajo de Apple Pay ("Te quedan X € de…") también cuenta solo los gastos de ING.

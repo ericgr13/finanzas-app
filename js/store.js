@@ -25,7 +25,8 @@ const cuentaING = () => ({ id: CUENTA_ING, nombre: 'ING', emoji: '🏦', tipo: '
  *   paraGastar: { 'AAAA-MM': { nomina, ahorro, imagin, ajuste } }   (para gastar = nomina − ahorro − imagin + ajuste; el ajuste
  *               puede ser negativo y no se copia al mes siguiente. Un número suelto es la cifra única de la versión anterior)
  *   cuentas:    [{ id, nombre, emoji, tipo: 'diario' | 'recibos' | 'ahorro' | 'objetivo', inicial (puede ser negativo) }],
- *   gastos:     [{ id, fecha: 'AAAA-MM-DD', importe, categoriaId, cuentaId, nota, ing, redondeo, auto?, tarjeta?, revisar? }],
+ *   gastos:     [{ id, fecha: 'AAAA-MM-DD', importe, categoriaId, cuentaId, nota, ing, redondeo, devuelven?, cobrado?, auto?, tarjeta?, revisar? }],
+ *               (devuelven: lo que me devuelven de un gasto compartido; cobrado: ya me lo han pagado)
  *               (auto: apuntado por el atajo de Apple Pay, id 'ap_<n.º en la bandeja>'; revisar: comercio sin categoría reconocida)
  *   ingresos:   [{ id, fecha: 'AAAA-MM-DD', importe, cuentaId, nota }]   (dinero que entra en una cuenta)
  *   transferencias: [{ id, fecha: 'AAAA-MM-DD', importe, origenId, destinoId, concepto }]   (el tipo se calcula)
@@ -148,6 +149,7 @@ function normalizar(d) {
         nota: texto(g.nota),
         ing: !!g.ing,
         redondeo: centimos(g.redondeo),
+        ...(centimos(g.devuelven) ? { devuelven: Math.min(centimos(g.devuelven), centimos(g.importe)), cobrado: !!g.cobrado } : {}),
         ...(g.auto ? { auto: true, tarjeta: texto(g.tarjeta) } : {}),
         ...(g.revisar ? { revisar: true } : {}),
       })),

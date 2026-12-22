@@ -814,6 +814,14 @@ button.objetivo:active { opacity: 0.75; }
 /* Filtro de Movimientos */
 .filtro-mov span { padding: 8px 2px; font-size: 0.8rem; }
 
+/* Gastos compartidos */
+.con-boton { display: flex; gap: 8px; }
+.con-boton .input-euro { flex: 1; }
+.con-boton .btn { flex: none; min-width: 52px; font-size: 1.3rem; }
+.tu-parte { font-weight: 700; }
+.tu-parte[hidden] { display: none; }
+.me-deben-titulo { font-size: 1.1rem; }
+
 /* Inicio: te quedan este mes */
 .queda-mes { width: 100%; color: inherit; font: inherit; cursor: pointer; }
 .queda-mes > .progreso { display: block; width: 100%; }
